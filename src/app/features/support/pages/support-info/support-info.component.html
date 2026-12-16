@@ -1,0 +1,112 @@
+<section class="page">
+  <header class="page-head fx">
+    <div>
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a routerLink="/dashboard">الرئيسية</a>
+        <span class="crumbs__sep">/</span>
+        <span class="crumbs__current">بيانات الدعم</span>
+      </nav>
+      <h1 class="page-head__title">بيانات الدعم</h1>
+      <p class="page-head__sub">وسائل التواصل ومكان الدعم ومواعيد العمل كما تظهر للمستخدمين في التطبيق</p>
+    </div>
+    <div class="page-head__actions">
+      <button type="button" class="icon-btn icon-btn--outline icon-btn--green" data-tip="تحديث" aria-label="إعادة تحميل البيانات"
+        [disabled]="state() === 'loading' || saving()" [class.is-spinning]="state() === 'loading'" (click)="load()">
+        <app-icon name="refresh" [size]="16" />
+      </button>
+    </div>
+  </header>
+
+  <div class="panel fx si-panel" style="--d: 1">
+    @switch (state()) {
+      @case ('loading') {
+        <div class="si-skel" aria-hidden="true">
+          @for (r of [1, 2, 3, 4, 5, 6]; track r) { <span class="skel"></span> }
+        </div>
+      }
+      @case ('error') {
+        <div class="empty">
+          <span class="empty__icon"><app-icon name="alert" [size]="26" /></span>
+          <p class="empty__title">{{ loadError() }}</p>
+          <button type="button" class="btn btn-soft btn-sm" (click)="load()"><app-icon name="refresh" [size]="14" /> إعادة المحاولة</button>
+        </div>
+      }
+      @default {
+        @if (serverError(); as err) {
+          <div class="si-alert" role="alert"><app-icon name="alert" [size]="16" /> <span>{{ err }}</span></div>
+        }
+
+        <form id="support-form" class="form-grid" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <h2 class="si-title span-2"><app-icon name="phone" [size]="15" /> وسائل التواصل</h2>
+
+          <div>
+            <label class="form-label" for="si-phone">رقم الهاتف</label>
+            <input id="si-phone" class="form-control" dir="ltr" formControlName="phone" inputmode="tel" placeholder="+20 100 000 0000"
+              [class.is-invalid]="invalid('phone')" />
+            <app-form-error [control]="form.controls.phone" label="رقم الهاتف" />
+          </div>
+
+          <div>
+            <label class="form-label" for="si-wa">واتساب</label>
+            <input id="si-wa" class="form-control" dir="ltr" formControlName="whatsApp" inputmode="tel" placeholder="+20 100 000 0000"
+              [class.is-invalid]="invalid('whatsApp')" />
+            <app-form-error [control]="form.controls.whatsApp" label="رقم واتساب" />
+          </div>
+
+          <div class="span-2">
+            <label class="form-label" for="si-email">البريد الإلكتروني</label>
+            <input id="si-email" class="form-control" dir="ltr" type="email" formControlName="email" placeholder="support@example.com"
+              [class.is-invalid]="invalid('email')" />
+            <app-form-error [control]="form.controls.email" label="البريد الإلكتروني" />
+          </div>
+
+          <h2 class="si-title span-2"><app-icon name="map-pin" [size]="15" /> مكان الدعم ومواعيد العمل</h2>
+
+          <div class="span-2">
+            <label class="form-label" for="si-address">مكان الدعم (العنوان)</label>
+            <input id="si-address" class="form-control" formControlName="address" [maxlength]="textMax"
+              placeholder="مثال: القاهرة، مدينة نصر، شارع مكرم عبيد" [class.is-invalid]="invalid('address')" />
+            <app-form-error [control]="form.controls.address" label="مكان الدعم" />
+          </div>
+
+          <div>
+            <label class="form-label" for="si-lat">خط العرض (اختياري)</label>
+            <input id="si-lat" class="form-control" dir="ltr" type="number" step="any" formControlName="latitude" placeholder="30.0444"
+              [class.is-invalid]="invalid('latitude')" />
+            <app-form-error [control]="form.controls.latitude" label="خط العرض" />
+          </div>
+
+          <div>
+            <label class="form-label" for="si-lng">خط الطول (اختياري)</label>
+            <input id="si-lng" class="form-control" dir="ltr" type="number" step="any" formControlName="longitude" placeholder="31.2357"
+              [class.is-invalid]="invalid('longitude')" />
+            <app-form-error [control]="form.controls.longitude" label="خط الطول" />
+          </div>
+
+          @if (mapLink(); as link) {
+            <div class="span-2">
+              <a class="btn btn-soft btn-sm" [href]="link" target="_blank" rel="noopener noreferrer">
+                <app-icon name="arrow-up-right" [size]="13" /> عرض الموقع على الخريطة
+              </a>
+            </div>
+          }
+
+          <div class="span-2">
+            <label class="form-label" for="si-hours">مواعيد العمل</label>
+            <input id="si-hours" class="form-control" formControlName="workingHours" [maxlength]="textMax"
+              placeholder="مثال: يوميًا من 9 صباحًا حتى 10 مساءً عدا الجمعة" [class.is-invalid]="invalid('workingHours')" />
+            <app-form-error [control]="form.controls.workingHours" label="مواعيد العمل" />
+          </div>
+        </form>
+
+        <div class="si-actions">
+          <button type="button" class="btn btn-ghost" [disabled]="saving() || form.pristine" (click)="load()">تجاهل التغييرات</button>
+          <button type="submit" form="support-form" class="btn btn-pr" [disabled]="saving() || form.pristine">
+            @if (saving()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> جارٍ الحفظ… }
+            @else { حفظ البيانات }
+          </button>
+        </div>
+      }
+    }
+  </div>
+</section>

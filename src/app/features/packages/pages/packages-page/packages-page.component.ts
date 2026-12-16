@@ -23,6 +23,7 @@ import {
   QUARTERS,
   TechPackage,
   durationMeta,
+  PACKAGE_TYPE_META,
 } from '../../packages.models';
 
 const SEARCH_DEBOUNCE_MS = 350;
@@ -60,6 +61,7 @@ export class PackagesPageComponent {
   protected readonly scope = inject(CountryScopeService);
 
   protected readonly quarters = QUARTERS;
+  protected readonly typeMeta = PACKAGE_TYPE_META;
   protected readonly pageSizes = PAGE_SIZES;
   protected readonly skeletons = [0, 1, 2, 3];
 

@@ -21,11 +21,16 @@
     </div>
   </header>
 
-  @if (country(); as c) {
+  @if (list.country(); as c) {
     <div class="scope-bar fx" style="--d: 1" role="status">
-      <app-icon name="globe" [size]="20" />
-      <p>ربط السائقين بالدول قيد التطوير — القائمة تعرض <strong>كل السائقين</strong> وليس سائقي {{ c.name }} فقط.</p>
+      <app-country-flag [countryId]="c.id" [size]="26" />
+      <p>تعرض السائقين العاملين في <strong>{{ c.name }}</strong> فقط — الأرقام والتبويبات محسوبة لهذه الدولة.</p>
       <button type="button" class="btn btn-sm scope-bar__btn" (click)="showAllCountries()"><app-icon name="globe" [size]="14" /> كل الدول</button>
+    </div>
+  } @else if (kpis().withoutCountry) {
+    <div class="scope-bar fx" style="--d: 1" role="status">
+      <app-icon name="alert" [size]="20" />
+      <p><strong>{{ kpis().withoutCountry | num }}</strong> سائق لم يحدّد دولته بعد — لن يظهر عند اختيار دولة من أعلى الصفحة.</p>
     </div>
   }
 
@@ -33,7 +38,8 @@
     <app-kpi-card class="fx" style="--d: 1" label="إجمالي السائقين" [value]="kpis().all" icon="car" tone="green" hint="المسجلون من التطبيق" />
     <app-kpi-card class="fx" style="--d: 2" label="الحسابات النشطة" [value]="kpis().active" icon="check-circle" tone="blue"
       [hint]="kpis().activeShare + '% من الإجمالي'" />
-    <app-kpi-card class="fx" style="--d: 3" label="الحسابات غير النشطة" [value]="kpis().inactive" icon="clock" tone="amber" />
+    <app-kpi-card class="fx" style="--d: 3" label="متاحون الآن" [value]="kpis().available" icon="zap" tone="teal"
+      [hint]="kpis().inactive + ' حساب غير نشط'" />
     <app-kpi-card class="fx" style="--d: 4" label="الحسابات المحظورة" [value]="kpis().banned" icon="ban" tone="red" />
   </div>
 
@@ -44,9 +50,19 @@
         <input type="search" [value]="list.search()" (input)="list.search.set($any($event.target).value)"
           placeholder="ابحث باسم السائق أو رقم الجوال…" aria-label="بحث في السائقين" />
       </label>
-      <span class="filter-hint" data-tip="فلترة السائقين حسب الدولة والمحافظة قيد التطوير">
-        <app-icon name="map-pin" [size]="15" /> الدولة والمحافظة <app-dev-badge size="sm" />
-      </span>
+      @if (list.country()) {
+        <select class="form-select select-sm gov-select" [attr.aria-label]="list.divisionPlural()" [disabled]="!list.governorates().length"
+          (change)="list.setGovernorate($any($event.target).value)">
+          <option value="" [selected]="!list.governorateId()">كل ال{{ list.divisionPlural() }}</option>
+          @for (g of list.governorates(); track g.id) {
+            <option [value]="g.id" [selected]="g.id === list.governorateId()">{{ g.name }}</option>
+          }
+        </select>
+      } @else {
+        <span class="filter-hint" data-tip="اختر دولة من أعلى الصفحة لفلترة السائقين حسب المحافظة">
+          <app-icon name="map-pin" [size]="15" /> اختر دولة لفلترة المحافظات
+        </span>
+      }
       @if (list.hasFilters()) {
         <button type="button" class="btn btn-ghost btn-sm" (click)="list.reset()"><app-icon name="x" [size]="14" /> مسح الفلاتر</button>
       }
@@ -79,9 +95,9 @@
             <th>السائق</th>
             <th>رقم الجوال</th>
             <th>المركبة</th>
-            <th><span class="th">الدولة <app-dev-badge size="sm" /></span></th>
-            <th><span class="th">الرحلات <app-dev-badge size="sm" /></span></th>
-            <th><span class="th">التقييم <app-dev-badge size="sm" /></span></th>
+            <th>مكان العمل</th>
+            <th>الرحلات</th>
+            <th>التقييم</th>
             <th>الحالة</th>
             <th>الحظر</th>
             <th>تاريخ التسجيل</th>
@@ -135,9 +151,21 @@
                     @if (d.vehicle.plate) { <span class="plate"><bdi>{{ d.vehicle.plate }}</bdi></span> }
                   </div>
                 </td>
-                <td class="muted">—</td>
-                <td class="muted">—</td>
-                <td class="muted">—</td>
+                <td><app-account-place [place]="d.place" /></td>
+                <td>
+                  <div class="person__txt">
+                    <strong class="num">{{ d.trips.total | num }}</strong>
+                    @if (d.trips.total) { <span>{{ d.trips.completed | num }} مكتملة</span> }
+                  </div>
+                </td>
+                <td>
+                  @if (d.reviewsCount) {
+                    <div class="person__txt">
+                      <strong class="num"><span class="star" aria-hidden="true">★</span> {{ d.rating | num: 1 }}</strong>
+                      <span>{{ d.reviewsCount | num }} تقييم</span>
+                    </div>
+                  } @else { <span class="muted">لا يوجد</span> }
+                </td>
                 <td>
                   <div class="state">
                     <span class="chip chip--dot {{ activityMeta[activityOf(d)].chip }}">{{ activityMeta[activityOf(d)].label }}</span>

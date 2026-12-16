@@ -1,13 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
-import { DevBadgeComponent } from '../../../../shared/components/dev-status/dev-badge.component';
-import { PreviewNoticeComponent } from '../../../../shared/components/dev-status/preview-notice.component';
 import { FORMAT_PIPES } from '../../../../shared/pipes/format.pipes';
 import { formatDate, formatYears } from '../../../../shared/utils/format.util';
 import { RecordLoader } from '../../../../core/utils/record-loader';
 import { CountryFlagComponent } from '../../../countries/country-flag.component';
-import { AccountPreviewService } from '../../../accounts/account-preview.service';
+import { AccountDeleteService } from '../../../accounts/account-delete.service';
+import { SendNotificationDialogComponent } from '../../../notifications/components/send-notification-dialog/send-notification-dialog.component';
 import { AccountHeroComponent, HeroStat } from '../../../accounts/components/account-hero/account-hero.component';
 import { AccountTab, AccountTabsComponent } from '../../../accounts/components/account-tabs/account-tabs.component';
 import { AccountDocument, AccountDocumentsComponent } from '../../../accounts/components/account-documents/account-documents.component';
@@ -31,9 +30,9 @@ type Tab = 'overview' | 'addresses' | 'bookings' | 'reviews' | 'notifications';
 const isNumericId = (id: string) => /^\d+$/.test(id);
 
 /**
- * Customer profile. Identity, residence, saved addresses, bookings, reviews,
- * activity and ban state come from the API; notifications render labelled
- * demo data until their endpoint exists.
+ * Customer profile: identity, residence, saved addresses, bookings, reviews,
+ * activity, notifications and ban state, all from the API. The admin can
+ * ban / lift a ban, send a notification and delete the account.
  */
 @Component({
   selector: 'app-client-detail',
@@ -42,8 +41,7 @@ const isNumericId = (id: string) => /^\d+$/.test(id);
   imports: [
     RouterLink,
     IconComponent,
-    DevBadgeComponent,
-    PreviewNoticeComponent,
+    SendNotificationDialogComponent,
     CountryFlagComponent,
     AccountHeroComponent,
     AccountTabsComponent,
@@ -69,7 +67,7 @@ export class ClientDetailComponent {
   private readonly bookingsApi = inject(BookingsApi);
   private readonly reviewsApi = inject(ReviewsApi);
   private readonly actions = inject(ClientActionsService);
-  private readonly preview = inject(AccountPreviewService);
+  private readonly deleter = inject(AccountDeleteService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -115,10 +113,10 @@ export class ClientDetailComponent {
     return !!c && this.actions.busy().has(c.id);
   });
 
-  /** Demo notifications. */
-  protected readonly activity = computed(() => {
+  protected readonly sending = signal(false);
+  protected readonly deleting = computed(() => {
     const c = this.client();
-    return c ? this.preview.activity('customers', c.id) : null;
+    return !!c && this.deleter.busy().has(c.id);
   });
 
   protected readonly tabs = computed<AccountTab<Tab>[]>(() => [
@@ -126,7 +124,7 @@ export class ClientDetailComponent {
     { id: 'addresses', label: 'العناوين', icon: 'map-pin', count: this.addresses.value()?.length },
     { id: 'bookings', label: 'الحجوزات', icon: 'calendar', count: this.bookingsTotal() ?? undefined },
     { id: 'reviews', label: 'التقييمات', icon: 'star', count: this.reviews.value()?.length },
-    { id: 'notifications', label: 'الإشعارات', icon: 'bell', dev: true },
+    { id: 'notifications', label: 'الإشعارات', icon: 'bell' },
   ]);
   protected readonly activeTab = computed<Tab>(() => {
     const t = this.tab();
@@ -179,6 +177,11 @@ export class ClientDetailComponent {
     this.bookings.reload();
     this.bookingStats.reload();
     this.reviews.reload();
+  }
+
+  protected async remove(): Promise<void> {
+    const c = this.client();
+    if (c && (await this.deleter.remove('clients', c.id, c.fullName))) void this.router.navigate(['/customers']);
   }
 
   protected async toggleBan(): Promise<void> {

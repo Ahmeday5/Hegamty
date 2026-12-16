@@ -4,7 +4,9 @@ import { ApiService } from '../../core/services/api.service';
 import { withInlineHandling } from '../../core/http/http-context.tokens';
 import { asPaged, fetchAllPages } from '../../core/utils/api-list.util';
 import { Country, CountryCreate, CountryUpdate, Governorate } from './countries.models';
-import { resolveCountryMeta } from './country-registry';
+import { DivisionType, resolveCountryMeta } from './country-registry';
+
+const DIVISION_TYPES: readonly DivisionType[] = ['Governorate', 'State', 'Emirate', 'Province', 'Region'];
 
 // ─────────── wire format ───────────
 
@@ -20,6 +22,8 @@ interface CountryDto {
   name: string;
   nameEn: string | null;
   currency: string | null;
+  deliveryPricePerKm: number | null;
+  divisionType?: string | null;
   governorates: GovernorateDto[] | null;
 }
 
@@ -38,6 +42,8 @@ function toCountry(dto: CountryDto): Country {
     name,
     nameEn,
     currency: dto.currency?.trim() ?? '',
+    deliveryPricePerKm: Number(dto.deliveryPricePerKm) || 0,
+    divisionType: DIVISION_TYPES.find((t) => t.toLowerCase() === dto.divisionType?.trim().toLowerCase()) ?? null,
     ...resolveCountryMeta(name, nameEn),
     governorates: (dto.governorates ?? []).map(toGovernorate).sort((a, b) => collator.compare(a.name, b.name)),
   };

@@ -1,7 +1,6 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
-import { PreviewNoticeComponent } from '../../../../shared/components/dev-status/preview-notice.component';
 import { FORMAT_PIPES } from '../../../../shared/pipes/format.pipes';
 import { formatNumber, formatYears } from '../../../../shared/utils/format.util';
 import { RecordLoader } from '../../../../core/utils/record-loader';
@@ -13,7 +12,8 @@ import { PACKAGE_PIPES } from '../../../packages/packages.pipes';
 import { SubscriptionsApi } from '../../../packages/subscriptions.api';
 import { SpecialistSubscription, currentSubscription, subscriptionTimeline } from '../../../packages/subscriptions.models';
 import { SubscriptionsTableComponent } from '../../../packages/components/subscriptions-table/subscriptions-table.component';
-import { AccountPreviewService } from '../../../accounts/account-preview.service';
+import { AccountDeleteService } from '../../../accounts/account-delete.service';
+import { SendNotificationDialogComponent } from '../../../notifications/components/send-notification-dialog/send-notification-dialog.component';
 import { AccountHeroComponent, HeroStat } from '../../../accounts/components/account-hero/account-hero.component';
 import { AccountTab, AccountTabsComponent } from '../../../accounts/components/account-tabs/account-tabs.component';
 import { AccountDocument, AccountDocumentsComponent } from '../../../accounts/components/account-documents/account-documents.component';
@@ -38,8 +38,9 @@ const collator = new Intl.Collator('ar');
 
 /**
  * Technician profile. Identity, work area, documents, review status,
- * offered services, bookings, package subscriptions and reviews come from
- * the API; notifications render labelled demo data until their endpoint exists.
+ * offered services, bookings, package subscriptions, reviews and
+ * notifications, all from the API. The admin can also send a notification
+ * and delete the account.
  */
 @Component({
   selector: 'app-specialist-detail',
@@ -48,7 +49,7 @@ const collator = new Intl.Collator('ar');
   imports: [
     RouterLink,
     IconComponent,
-    PreviewNoticeComponent,
+    SendNotificationDialogComponent,
     AccountHeroComponent,
     AccountTabsComponent,
     AccountDocumentsComponent,
@@ -78,7 +79,7 @@ export class SpecialistDetailComponent {
   private readonly reviewsApi = inject(ReviewsApi);
   private readonly subscriptionsApi = inject(SubscriptionsApi);
   private readonly actions = inject(SpecialistActionsService);
-  private readonly preview = inject(AccountPreviewService);
+  private readonly deleter = inject(AccountDeleteService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -149,10 +150,10 @@ export class SpecialistDetailComponent {
     return { sub, time: sub ? subscriptionTimeline(sub) : null };
   });
 
-  // ── Demo section (notifications) ──
-  protected readonly activity = computed(() => {
+  protected readonly sending = signal(false);
+  protected readonly deleting = computed(() => {
     const s = this.specialist();
-    return s ? this.preview.activity('technicians', s.id) : null;
+    return !!s && this.deleter.busy().has(s.id);
   });
 
   protected readonly tabs = computed<AccountTab<Tab>[]>(() => [
@@ -161,7 +162,7 @@ export class SpecialistDetailComponent {
     { id: 'bookings', label: 'الحجوزات', icon: 'calendar', count: this.bookingsTotal() ?? undefined },
     { id: 'subscriptions', label: 'الاشتراكات', icon: 'award', count: this.subscriptions.value()?.length },
     { id: 'reviews', label: 'التقييمات', icon: 'star', count: this.reviews.value()?.length },
-    { id: 'notifications', label: 'الإشعارات', icon: 'bell', dev: true },
+    { id: 'notifications', label: 'الإشعارات', icon: 'bell' },
   ]);
   protected readonly activeTab = computed<Tab>(() => {
     const t = this.tab();
@@ -232,6 +233,11 @@ export class SpecialistDetailComponent {
 
   protected reject(): void {
     this.act((s) => this.actions.reject(s));
+  }
+
+  protected async remove(): Promise<void> {
+    const s = this.specialist();
+    if (s && (await this.deleter.remove('specialists', s.id, s.fullName))) void this.router.navigate(['/technicians']);
   }
 
   protected toggleBan(): void {

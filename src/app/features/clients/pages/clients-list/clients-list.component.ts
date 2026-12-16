@@ -5,7 +5,6 @@ import { IconComponent } from '../../../../shared/components/icon/icon.component
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar.component';
 import { KpiCardComponent } from '../../../../shared/components/kpi-card/kpi-card.component';
 import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
-import { DevBadgeComponent } from '../../../../shared/components/dev-status/dev-badge.component';
 import { FORMAT_PIPES } from '../../../../shared/pipes/format.pipes';
 import { downloadCsv } from '../../../../shared/utils/csv.util';
 import { formatDate } from '../../../../shared/utils/format.util';
@@ -38,7 +37,6 @@ const ACTIVITIES: readonly ClientActivity[] = ['active', 'inactive'];
     AvatarComponent,
     KpiCardComponent,
     PaginationComponent,
-    DevBadgeComponent,
     CountryFlagComponent,
     AccountPlaceComponent,
     ...FORMAT_PIPES,
@@ -91,7 +89,14 @@ export class ClientsListComponent {
     const c = this.store.counts();
     const all = c?.all ?? 0;
     const active = c?.active ?? 0;
-    return { all, active, inactive: c?.inactive ?? 0, activeShare: all ? Math.round((active / all) * 100) : 0 };
+    return {
+      all,
+      active,
+      inactive: c?.inactive ?? 0,
+      activeShare: all ? Math.round((active / all) * 100) : 0,
+      totalBookings: c?.totalBookings ?? 0,
+      newThisMonth: c?.newThisMonth ?? 0,
+    };
   });
 
   constructor() {

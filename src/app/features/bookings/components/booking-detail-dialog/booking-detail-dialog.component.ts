@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar.component';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
-import { DevBadgeComponent } from '../../../../shared/components/dev-status/dev-badge.component';
 import { FORMAT_PIPES } from '../../../../shared/pipes/format.pipes';
 import { RecordLoader } from '../../../../core/utils/record-loader';
 import { COUNTRY_PIPES } from '../../../countries/country.pipes';
@@ -12,14 +12,17 @@ import { formatGeoPoint, mapsUrl } from '../../../accounts/account-profile';
 import { ClientsApi } from '../../../clients/clients.api';
 import { ClientAddress } from '../../../clients/clients.models';
 import { MinutesPipe } from '../../../services/service-catalog.pipes';
-import { BOOKING_STATUS_META, Booking, PAYMENT_META } from '../../bookings.models';
+import { BOOKING_STATUS_META, Booking, CANCELLED_BY_LABELS, PAYMENT_META, SERVICE_LOCATION_META, TRIP_STATUS_LABELS } from '../../bookings.models';
 import { BOOKING_PIPES } from '../../bookings.pipes';
 
 /**
- * Read-only booking sheet: services with their prices and lengths, payment, notes, the parties
- * and the session address. There's no single-booking endpoint, so the
- * booking comes from the list that opened it; the address is resolved from
- * the client's saved addresses (`addressId`).
+ * Read-only booking sheet: where the session happens, services with their
+ * prices and lengths, the price breakdown (services + transport = total; the
+ * driver's fare is shown apart and never added), payment, notes, the parties
+ * and the session address. The booking comes from the list that opened it;
+ * the address is the one embedded in the response when present, otherwise
+ * resolved from the client's saved addresses (`addressId`). Sessions at the
+ * technician's place have no address at all.
  */
 @Component({
   selector: 'app-booking-detail-dialog',
@@ -27,10 +30,10 @@ import { BOOKING_PIPES } from '../../bookings.pipes';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
+    NgTemplateOutlet,
     IconComponent,
     AvatarComponent,
     ModalComponent,
-    DevBadgeComponent,
     AccountPlaceComponent,
     MinutesPipe,
     ...FORMAT_PIPES,
@@ -49,6 +52,13 @@ export class BookingDetailDialogComponent {
 
   protected readonly statusMeta = BOOKING_STATUS_META;
   protected readonly paymentMeta = PAYMENT_META;
+  protected readonly locationMeta = SERVICE_LOCATION_META;
+  protected tripLabel(raw: string): string {
+    return TRIP_STATUS_LABELS[raw.toLowerCase()] ?? (raw || 'معيّن');
+  }
+  protected cancelledByLabel(raw: string): string {
+    return CANCELLED_BY_LABELS[raw.toLowerCase()] ?? raw;
+  }
   protected readonly mapsUrl = mapsUrl;
   protected readonly formatGeoPoint = formatGeoPoint;
 
@@ -58,7 +68,10 @@ export class BookingDetailDialogComponent {
   });
 
   protected readonly address = computed(() => {
-    const id = this.booking()?.addressId;
+    const b = this.booking();
+    if (!b || b.serviceLocation === 'atSpecialist') return null;
+    if (b.address) return b.address;
+    const id = b.addressId;
     return id ? (this.addresses.value()?.find((a) => a.id === id) ?? null) : null;
   });
 
@@ -72,7 +85,8 @@ export class BookingDetailDialogComponent {
     effect(
       () => {
         const b = this.booking();
-        if (!b?.addressId || b.client.id === this.lastClientId) return;
+        // Nothing to look up when the address came with the booking, or the session is at the technician's.
+        if (!b?.addressId || b.address || b.serviceLocation === 'atSpecialist' || b.client.id === this.lastClientId) return;
         this.lastClientId = b.client.id;
         untracked(() => this.addresses.load(b.client.id));
       },

@@ -16,7 +16,9 @@ export const ALL_COUNTRIES = 'all';
 export class CountryScopeService {
   private readonly countries = inject(CountriesStore);
 
-  readonly selected = signal<string>(this.restore());
+  /** Whether this browser had a saved choice at start-up (the admin's default country applies only when not). */
+  readonly hadStoredChoice = this.stored() !== null;
+  readonly selected = signal<string>(this.stored() ?? ALL_COUNTRIES);
 
   readonly country = computed<Country | null>(() => {
     const id = this.selected();
@@ -44,11 +46,16 @@ export class CountryScopeService {
     return id === ALL_COUNTRIES ? [...list] : list.filter((x) => x.countryId === id);
   }
 
-  private restore(): string {
+  /** Applies the admin's default country (from their settings) unless they already chose one here. */
+  applyDefault(countryId: string | null): void {
+    if (countryId && !this.hadStoredChoice && this.selected() === ALL_COUNTRIES) this.selected.set(countryId);
+  }
+
+  private stored(): string | null {
     try {
-      return localStorage.getItem(STORAGE_KEY) || ALL_COUNTRIES;
+      return localStorage.getItem(STORAGE_KEY) || null;
     } catch {
-      return ALL_COUNTRIES;
+      return null;
     }
   }
 }

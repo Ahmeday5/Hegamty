@@ -324,6 +324,15 @@ export class AuthService {
     return this.inflightRefresh;
   }
 
+  /** Applies profile edits (name, photo …) to the signed-in user and its stored copy. */
+  patchUser(change: Partial<Pick<User, 'name' | 'email' | 'avatar'>>): void {
+    const current = this.currentUserSignal();
+    if (!current) return;
+    const next = { ...current, ...change };
+    this.writeKey(USER_KEY, JSON.stringify(next));
+    this.currentUserSignal.set(next);
+  }
+
   getAccessToken(): string | null {
     return this.readKey(environment.tokenKey);
   }

@@ -1,0 +1,118 @@
+<section class="page">
+  <header class="page-head fx">
+    <div>
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a routerLink="/dashboard">الرئيسية</a>
+        <span class="crumbs__sep">/</span>
+        <span class="crumbs__current">الملف الشخصي</span>
+      </nav>
+      <h1 class="page-head__title">الملف الشخصي</h1>
+      <p class="page-head__sub">بيانات حسابك في لوحة التحكم وكلمة المرور</p>
+    </div>
+    <div class="page-head__actions">
+      <a class="btn" routerLink="/account/settings"><app-icon name="settings" [size]="16" /> الإعدادات</a>
+    </div>
+  </header>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="panel fx"><div class="panel__body">@for (r of [1, 2, 3, 4]; track r) { <span class="skel pf-skel"></span> }</div></div>
+    }
+    @case ('error') {
+      <div class="panel empty fx">
+        <span class="empty__icon empty__icon--red"><app-icon name="alert" [size]="26" /></span>
+        <p class="empty__title">{{ loadError() }}</p>
+        <button type="button" class="btn btn-soft btn-sm" (click)="load()"><app-icon name="refresh" [size]="14" /> إعادة المحاولة</button>
+      </div>
+    }
+    @default {
+      @if (profile(); as p) {
+        <div class="grid grid--2">
+          <div class="panel fx" style="--d: 1">
+            <div class="panel__head"><h3 class="panel__title">البيانات الشخصية</h3></div>
+            <div class="panel__body">
+              @if (profileError(); as err) {
+                <div class="pf-alert" role="alert"><app-icon name="alert" [size]="16" /> <span>{{ err }}</span></div>
+              }
+
+              <div class="pf-photo">
+                <app-avatar [name]="form.controls.fullName.value || p.fullName || '?'" [src]="shownPhoto()" [size]="72" />
+                <div class="pf-photo__actions">
+                  <label class="btn btn-soft btn-sm">
+                    <app-icon name="edit" [size]="14" /> تغيير الصورة
+                    <input type="file" accept="image/*" hidden (change)="pickPhoto($event)" [disabled]="saving()" />
+                  </label>
+                  @if (shownPhoto()) {
+                    <button type="button" class="btn btn-ghost btn-sm" [disabled]="saving()" (click)="clearPhoto()">إزالة الصورة</button>
+                  }
+                  <small>JPG أو PNG بحد أقصى 5 ميجابايت</small>
+                </div>
+              </div>
+
+              <form id="profile-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
+                <div class="span-2">
+                  <label class="form-label" for="pf-name">الاسم الكامل <span class="req">*</span></label>
+                  <input id="pf-name" class="form-control" formControlName="fullName" autocomplete="name" [class.is-invalid]="invalid('fullName')" />
+                  <app-form-error [control]="form.controls.fullName" label="الاسم الكامل" />
+                </div>
+                <div>
+                  <label class="form-label" for="pf-phone">رقم الجوال</label>
+                  <input id="pf-phone" class="form-control" dir="ltr" inputmode="tel" formControlName="phone" autocomplete="tel" [class.is-invalid]="invalid('phone')" />
+                  <app-form-error [control]="form.controls.phone" label="رقم الجوال" />
+                </div>
+                <div>
+                  <label class="form-label" for="pf-email">البريد الإلكتروني</label>
+                  <input id="pf-email" class="form-control" dir="ltr" [value]="p.email" disabled />
+                </div>
+              </form>
+
+              <dl class="pf-meta">
+                <div><dt>الدور</dt><dd>{{ p.role || '—' }}</dd></div>
+                <div><dt>آخر تسجيل دخول</dt><dd>{{ p.lastLoginAt | arDate: true }}</dd></div>
+                <div><dt>تاريخ الإنشاء</dt><dd>{{ p.createdAt | arDate }}</dd></div>
+              </dl>
+
+              <div class="pf-actions">
+                <button type="submit" form="profile-form" class="btn btn-pr" [disabled]="saving() || (form.pristine && !photoDirty())">
+                  @if (saving()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> جارٍ الحفظ… } @else { حفظ التغييرات }
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel fx" style="--d: 2">
+            <div class="panel__head"><h3 class="panel__title">تغيير كلمة المرور</h3></div>
+            <div class="panel__body">
+              @if (passwordError(); as err) {
+                <div class="pf-alert" role="alert"><app-icon name="alert" [size]="16" /> <span>{{ err }}</span></div>
+              }
+              <form id="password-form" class="form-grid" [formGroup]="pwd" (ngSubmit)="changePassword()" novalidate>
+                <div class="span-2">
+                  <label class="form-label" for="pw-current">كلمة المرور الحالية</label>
+                  <input id="pw-current" type="password" class="form-control" dir="ltr" formControlName="currentPassword" autocomplete="current-password" />
+                  <app-form-error [control]="pwd.controls.currentPassword" label="كلمة المرور الحالية" />
+                </div>
+                <div class="span-2">
+                  <label class="form-label" for="pw-new">كلمة المرور الجديدة</label>
+                  <input id="pw-new" type="password" class="form-control" dir="ltr" formControlName="newPassword" autocomplete="new-password" />
+                  <app-form-error [control]="pwd.controls.newPassword" label="كلمة المرور الجديدة" />
+                  <small class="pf-hint">8 أحرف على الأقل، وتشمل حرفًا كبيرًا وحرفًا صغيرًا ورقمًا</small>
+                </div>
+                <div class="span-2">
+                  <label class="form-label" for="pw-confirm">تأكيد كلمة المرور الجديدة</label>
+                  <input id="pw-confirm" type="password" class="form-control" dir="ltr" formControlName="confirmPassword" autocomplete="new-password" />
+                  <app-form-error [control]="pwd.controls.confirmPassword" label="تأكيد كلمة المرور" />
+                </div>
+              </form>
+              <div class="pf-actions">
+                <button type="submit" form="password-form" class="btn btn-pr" [disabled]="changing()">
+                  @if (changing()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> جارٍ التغيير… } @else { تغيير كلمة المرور }
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    }
+  }
+</section>

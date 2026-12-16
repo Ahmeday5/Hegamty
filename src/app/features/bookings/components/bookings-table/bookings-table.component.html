@@ -45,7 +45,14 @@
                 </span>
               </div>
             </td>
-            <td class="muted">{{ b.date | arDate }}</td>
+            <td>
+              <div class="who__txt">
+                <span class="muted">{{ b.date | arDate }}</span>
+                @if (b.serviceLocation; as loc) {
+                  <span class="bk-loc"><app-icon [name]="locationMeta[loc].icon" [size]="12" /> {{ locationMeta[loc].label }}</span>
+                }
+              </div>
+            </td>
             <td>
               <div class="who__txt">
                 <strong class="num">{{ b.totalPrice | cmoney: (b.client.place.country?.id ?? '') }}</strong>

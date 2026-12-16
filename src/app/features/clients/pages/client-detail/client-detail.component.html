@@ -16,17 +16,27 @@
         [disabled]="record.loading()" [class.is-spinning]="record.loading()" (click)="reload()">
         <app-icon name="refresh" [size]="16" />
       </button>
-      <button type="button" class="btn" disabled data-tip="قيد التطوير"><app-icon name="bell" [size]="16" /> إرسال إشعار</button>
+      <button type="button" class="btn" (click)="sending.set(true)"><app-icon name="bell" [size]="16" /> إرسال إشعار</button>
       @if (c.banned) {
         <button type="button" class="btn btn-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="unlock" [size]="16" /> رفع الحظر</button>
       } @else {
         <button type="button" class="btn btn-danger-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="ban" [size]="16" /> حظر الحساب</button>
       }
-      <button type="button" class="icon-btn icon-btn--outline icon-btn--red" disabled data-tip="الحذف قيد التطوير" aria-label="حذف">
-        <app-icon name="trash" [size]="17" />
-      </button>
+      @if (!c.deleted) {
+        <button type="button" class="icon-btn icon-btn--outline icon-btn--red" data-tip="حذف الحساب" aria-label="حذف الحساب"
+          [disabled]="deleting()" (click)="remove()">
+          <app-icon name="trash" [size]="17" />
+        </button>
+      }
     </div>
   </header>
+
+  @if (c.deleted) {
+    <div class="banner banner--red fx">
+      <app-icon name="trash" [size]="18" />
+      <span>هذا الحساب محذوف@if (c.deletedAt) { منذ {{ c.deletedAt | relTime }} } — بياناته معروضة للمراجعة فقط.</span>
+    </div>
+  }
 
   @if (c.banned) {
     <div class="banner banner--red fx">
@@ -128,7 +138,8 @@
                   </span>
                 </div>
                 <div class="kv"><span class="kv__k">تاريخ التسجيل</span><span class="kv__v">{{ c.createdAt | arDate: true }}</span></div>
-                <div class="kv"><span class="kv__k">آخر نشاط</span><span class="kv__v"><app-dev-badge /></span></div>
+                <div class="kv"><span class="kv__k">آخر نشاط</span><span class="kv__v">@if (c.lastActiveAt) { {{ c.lastActiveAt | relTime }} } @else { <span class="muted">لم يُسجَّل</span> }</span></div>
+                <div class="kv"><span class="kv__k">آخر حجز</span><span class="kv__v">@if (c.lastBookingAt) { {{ c.lastBookingAt | arDate }} } @else { <span class="muted">لا يوجد</span> }</span></div>
               </div>
             </div>
             <app-activity-summary class="fx" style="--d: 2" [stats]="bookingStats.value()" [statsError]="bookingStats.state() === 'error'" [reviews]="reviews.value()"
@@ -163,12 +174,13 @@
 
     @case ('notifications') {
       <div class="tab-pane">
-        <app-preview-notice>إشعارات الحساب قيد التطوير — البيانات المعروضة تجريبية للعرض فقط.</app-preview-notice>
-        @if (activity(); as a) { <app-activity-notifications [notifications]="a.history.notifications" /> }
+        <app-activity-notifications owner="clients" [accountId]="c.id" [accountName]="c.fullName" />
       </div>
     }
   }
 </section>
+
+<app-send-notification-dialog [open]="sending()" [recipient]="{ type: 'Client', id: c.id, name: c.fullName }" (closed)="sending.set(false)" />
 } @else {
   <section class="page">
     @switch (record.state()) {

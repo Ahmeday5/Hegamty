@@ -94,14 +94,19 @@
             <header class="ctry-card__head">
               <h3 [attr.title]="c.name">{{ c.name }}</h3>
               @if (c.nameEn) { <span dir="ltr" [attr.title]="c.nameEn">{{ c.nameEn }}</span> }
+              <span class="ctry-card__km" title="سعر الكيلو لرسوم الانتقال (للحجوزات الجديدة)">
+                <app-icon name="map-pin" [size]="12" /> سعر الكيلو: <b>{{ c.deliveryPricePerKm | num: 2 }}</b> {{ c.currency }}
+              </span>
             </header>
 
             <dl class="ctry-card__stats">
-              <div><dt>العملاء</dt><dd>{{ r.customers | num }}</dd></div>
-              <div><dt>الفنيون</dt><dd>{{ r.technicians | num }}</dd></div>
-              <div><dt>السائقون</dt><dd>{{ r.drivers | num }}</dd></div>
+              <div><dt>العملاء</dt><dd>{{ r.customers === null ? '—' : (r.customers | num) }}</dd></div>
+              <div [attr.title]="r.pendingTechnicians ? r.pendingTechnicians + ' بانتظار المراجعة' : null">
+                <dt>الفنيون</dt><dd>{{ r.technicians === null ? '—' : (r.technicians | num) }}</dd>
+              </div>
+              <div><dt>السائقون</dt><dd>{{ r.drivers === null ? '—' : (r.drivers | num) }}</dd></div>
               <div><dt>الخدمات</dt><dd>{{ r.services === null ? '—' : (r.services | num) }}</dd></div>
-              <div><dt>الحجوزات</dt><dd>{{ r.bookings | num }}</dd></div>
+              <div><dt>الحجوزات</dt><dd>{{ r.bookings === null ? '—' : (r.bookings | num) }}</dd></div>
             </dl>
 
             <section class="ctry-card__divs" [attr.aria-label]="c.division.plural">
@@ -132,7 +137,7 @@
               }
             </section>
 
-            @if (r.services === 0 || !r.packages) {
+            @if (r.services === 0 || r.packages === 0) {
               <div class="ctry-card__warn">
                 <app-icon name="alert" [size]="15" />
                 {{ r.services === 0 ? 'لا توجد خدمات مفعّلة — لن يتمكن العملاء من الحجز' : 'لا توجد باقات مفعّلة — لن يتمكن الفنيون من الاشتراك' }}
@@ -140,9 +145,8 @@
             }
 
             <footer class="ctry-card__foot">
-              <!-- "لوحتها" is wired once the per-country dashboard endpoints land. -->
               <div class="ctry-card__links">
-                <button type="button" class="btn btn-soft btn-sm is-soon" aria-disabled="true" data-tip="قريبًا">
+                <button type="button" class="btn btn-soft btn-sm" (click)="viewDashboard(c)" [attr.data-tip]="'لوحة التحكم لـ ' + c.name">
                   <app-icon name="grid" [size]="14" /> لوحتها
                 </button>
                 <button type="button" class="btn btn-ghost btn-sm" (click)="viewServices(c)">

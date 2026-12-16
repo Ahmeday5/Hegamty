@@ -1,10 +1,9 @@
+import { AccountLocationFilter, AccountPlace, GeoPoint } from '../accounts/account-profile';
+
 /**
  * Drivers (`/admin/drivers`). Accounts are created from the driver app; the
- * dashboard reviews them and can ban / lift a ban — there's no edit or
- * delete. `active` and `available` are owned by the backend.
- *
- * Not served yet (rendered as "قيد التطوير"): country / governorate, trips,
- * ratings and notifications.
+ * dashboard reviews them, can ban / lift a ban and delete — there's no edit.
+ * `active` and `available` are owned by the backend.
  */
 
 export interface DriverVehicle {
@@ -29,25 +28,128 @@ export interface Driver {
   banned: boolean;
   /** ISO timestamp, or `null` when the server sent none. */
   createdAt: string | null;
+  /** Soft-deleted by an admin (the record is still readable). */
+  deleted: boolean;
+  deletedAt: string | null;
+  /** Country and governorate the driver works in. */
+  place: AccountPlace;
+  /** Last known position. */
+  position: GeoPoint | null;
+  lastActiveAt: string | null;
+  trips: DriverTripCounts;
+  /** 0–5; `0` with no reviews. */
+  rating: number;
+  reviewsCount: number;
+  documents: DriverDocuments;
+  /** ISO date; `null` when not entered. */
+  licenseExpiry: string | null;
+  vehicleLicenseNumber: string;
+}
+
+export interface DriverTripCounts {
+  total: number;
+  completed: number;
+  cancelled: number;
+  rejected: number;
+}
+
+/** Absolute URLs, `null` when not uploaded. */
+export interface DriverDocuments {
+  vehicleImage: string | null;
+  nationalIdFront: string | null;
+  nationalIdBack: string | null;
+  vehicleLicenseFront: string | null;
+  vehicleLicenseBack: string | null;
 }
 
 // ─────────── list filters ───────────
 
-/** Server-side filters; `null` = no constraint. */
-export interface DriverFilter {
+/** Server-side filters; `null` = no constraint. The location is the driver's work area. */
+export interface DriverFilter extends AccountLocationFilter {
   name: string | null;
   phone: string | null;
   active: boolean | null;
   banned: boolean | null;
 }
 
-export const NO_DRIVER_FILTER: DriverFilter = { name: null, phone: null, active: null, banned: null };
+export const NO_DRIVER_FILTER: DriverFilter = { name: null, phone: null, active: null, banned: null, countryId: null, governorateId: null };
 
 export interface DriverCounts {
   all: number;
   active: number;
   inactive: number;
   banned: number;
+  available: number;
+  /** Drivers that haven't picked a country yet. */
+  withoutCountry: number;
+}
+
+// ─────────── trips & reviews ───────────
+
+/** Wire enum `TripStatus`. */
+export type TripStatus = 'Assigned' | 'Accepted' | 'Rejected' | 'OnTheWay' | 'Arrived' | 'Completed' | 'Cancelled';
+
+export const TRIP_STATUS_META: Record<TripStatus, { label: string; chip: string }> = {
+  Assigned: { label: 'بانتظار السائق', chip: 'chip--amber' },
+  Accepted: { label: 'مقبولة', chip: 'chip--blue' },
+  Rejected: { label: 'مرفوضة', chip: 'chip--red' },
+  OnTheWay: { label: 'في الطريق', chip: 'chip--teal' },
+  Arrived: { label: 'وصل', chip: 'chip--teal' },
+  Completed: { label: 'مكتملة', chip: 'chip--green' },
+  Cancelled: { label: 'ملغاة', chip: 'chip--slate' },
+};
+
+/** One delivery of a technician to a booking. */
+export interface DriverTrip {
+  tripId: string;
+  bookingId: string;
+  bookingRef: string;
+  status: TripStatus;
+  specialistId: string;
+  specialistName: string;
+  clientName: string;
+  pickup: string;
+  destination: string;
+  bookingDate: string | null;
+  assignedAt: string | null;
+  completedAt: string | null;
+  distanceKm: number | null;
+  /** The driver's fare (paid by the technician); `null` when not set. */
+  fare: number | null;
+  currency: string;
+  countryName: string;
+}
+
+/** Totals per trip state (`/admin/drivers/{id}/bookings/stats`). */
+export interface DriverTripStats {
+  total: number;
+  completed: number;
+  cancelled: number;
+  rejected: number;
+  inProgress: number;
+}
+
+export interface DriverReview {
+  id: string;
+  bookingId: string;
+  specialistId: string;
+  specialistName: string;
+  specialistPhotoUrl: string | null;
+  rating: number;
+  comment: string;
+  createdAt: string | null;
+  /** Hidden by the admin from the driver's public rating. */
+  hidden: boolean;
+}
+
+export interface DriverReviewsPage {
+  items: DriverReview[];
+  count: number;
+  totalPages: number;
+  average: number;
+  reviewsCount: number;
+  /** Stars (1–5) → count. */
+  distribution: Partial<Record<number, number>>;
 }
 
 // ─────────── display meta ───────────

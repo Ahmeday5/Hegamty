@@ -5,7 +5,8 @@ import { IconComponent } from '../../../../shared/components/icon/icon.component
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar.component';
 import { KpiCardComponent } from '../../../../shared/components/kpi-card/kpi-card.component';
 import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
-import { DevBadgeComponent } from '../../../../shared/components/dev-status/dev-badge.component';
+import { CountryFlagComponent } from '../../../countries/country-flag.component';
+import { AccountPlaceComponent } from '../../../accounts/components/account-place/account-place.component';
 import { FORMAT_PIPES } from '../../../../shared/pipes/format.pipes';
 import { downloadCsv } from '../../../../shared/utils/csv.util';
 import { formatDate } from '../../../../shared/utils/format.util';
@@ -34,9 +35,8 @@ const COLUMNS = 10;
 
 /**
  * Drivers list, fully server-driven: search (name or phone), activity, ban
- * state and paging go to `/admin/drivers` and are mirrored in the URL.
- * Drivers aren't tied to a country yet, so the header's country scope
- * doesn't filter this list (the page says so).
+ * state, the header's country + a governorate, and paging go to
+ * `/admin/drivers` and are mirrored in the URL.
  */
 @Component({
   selector: 'app-drivers-list',
@@ -48,7 +48,8 @@ const COLUMNS = 10;
     AvatarComponent,
     KpiCardComponent,
     PaginationComponent,
-    DevBadgeComponent,
+    CountryFlagComponent,
+    AccountPlaceComponent,
     ...FORMAT_PIPES,
     ...DRIVER_PIPES,
   ],
@@ -80,8 +81,6 @@ export class DriversListComponent {
   protected readonly loadError = this.store.error;
   protected readonly busy = this.actions.busy;
   protected readonly exporting = signal(false);
-  /** The header's country — shown in a notice, since it can't filter drivers yet. */
-  protected readonly country = this.scope.country;
 
   /** Skeleton only on a cold load; later queries keep the stale rows (dimmed) until the new page lands. */
   protected readonly firstLoad = computed(() => this.status() !== 'ready' && this.status() !== 'error' && !this.rows().length);
@@ -110,6 +109,8 @@ export class DriversListComponent {
       active,
       inactive: c?.inactive ?? 0,
       banned: c?.banned ?? 0,
+      available: c?.available ?? 0,
+      withoutCountry: c?.withoutCountry ?? 0,
       activeShare: all ? Math.round((active / all) * 100) : 0,
     };
   });
@@ -117,8 +118,8 @@ export class DriversListComponent {
   constructor() {
     effect(
       () => {
-        const { search, status, banned, page } = this.list.query();
-        untracked(() => this.store.query({ ...search, active: status === null ? null : status === 'active', banned }, page));
+        const { search, status, banned, location, page } = this.list.query();
+        untracked(() => this.store.query({ ...search, active: status === null ? null : status === 'active', banned, ...location }, page));
       },
       { allowSignalWrites: true },
     );
@@ -161,15 +162,18 @@ export class DriversListComponent {
           }
           const header = [
             'المعرف', 'الاسم', 'رقم الجوال', 'الرقم القومي', 'المركبة', 'اللون', 'نوع المركبة', 'رقم اللوحة',
-            'الحالة', 'التوفر', 'محظور', 'تاريخ التسجيل',
+            'الدولة', 'المحافظة', 'الرحلات', 'المكتملة', 'التقييم', 'عدد التقييمات',
+            'الحالة', 'التوفر', 'محظور', 'تاريخ التسجيل', 'آخر نشاط',
           ];
           downloadCsv(
             'drivers',
             header,
             rows.map((d) => [
               d.id, d.fullName, d.phone, d.nationalIdNumber, d.vehicle.model, d.vehicle.color ? vehicleColorLabel(d.vehicle.color) : '',
-              d.vehicle.type, d.vehicle.plate, DRIVER_ACTIVITY_META[activityOf(d)].label, DRIVER_AVAILABILITY_META[availabilityOf(d)].label,
-              d.banned ? 'نعم' : 'لا', d.createdAt ? formatDate(d.createdAt) : '',
+              d.vehicle.type, d.vehicle.plate, d.place.country?.name ?? '', d.place.governorate?.name ?? '',
+              d.trips.total, d.trips.completed, d.reviewsCount ? d.rating.toFixed(1) : '', d.reviewsCount,
+              DRIVER_ACTIVITY_META[activityOf(d)].label, DRIVER_AVAILABILITY_META[availabilityOf(d)].label,
+              d.banned ? 'نعم' : 'لا', d.createdAt ? formatDate(d.createdAt) : '', d.lastActiveAt ? formatDate(d.lastActiveAt) : '',
             ]),
           );
           this.toast.success(`تم تصدير ${rows.length} سائق`);

@@ -34,13 +34,8 @@
     <app-kpi-card class="fx" style="--d: 2" label="الحسابات النشطة" [value]="kpis().active" icon="check-circle" tone="blue"
       [hint]="kpis().activeShare + '% من الإجمالي'" />
     <app-kpi-card class="fx" style="--d: 3" label="الحسابات غير النشطة" [value]="kpis().inactive" icon="clock" tone="amber" />
-    <div class="kpi-soon panel fx" style="--d: 4">
-      <span class="tile tile--purple"><app-icon name="calendar" [size]="19" /></span>
-      <div>
-        <p class="kpi-soon__label">إجمالي الحجوزات</p>
-        <app-dev-badge />
-      </div>
-    </div>
+    <app-kpi-card class="fx" style="--d: 4" label="إجمالي الحجوزات" [value]="kpis().totalBookings" icon="calendar" tone="purple"
+      [hint]="kpis().newThisMonth + ' عميل جديد هذا الشهر'" />
   </div>
 
   <div class="panel fx acc-panel" style="--d: 5">
@@ -96,7 +91,7 @@
             <th>العميل</th>
             <th>رقم الجوال</th>
             <th>الإقامة</th>
-            <th><span class="th">الحجوزات <app-dev-badge size="sm" /></span></th>
+            <th>الحجوزات</th>
             <th>الحالة</th>
             <th>الحظر</th>
             <th>تاريخ التسجيل</th>
@@ -144,7 +139,12 @@
                 </td>
                 <td><bdi class="ltr">{{ c.phone || '—' }}</bdi></td>
                 <td><app-account-place [place]="c.residence" /></td>
-                <td class="muted">—</td>
+                <td>
+                  <div class="who__txt">
+                    <strong class="num">{{ c.bookingsCount | num }}</strong>
+                    @if (c.bookingsCount) { <span>{{ c.completedBookingsCount | num }} مكتمل · {{ c.cancelledBookingsCount | num }} ملغي</span> }
+                  </div>
+                </td>
                 <td><span class="chip chip--dot {{ activityMeta[activityOf(c)].chip }}">{{ activityMeta[activityOf(c)].label }}</span></td>
                 <td>
                   @if (c.banned) { <span class="chip chip--red"><app-icon name="ban" [size]="12" /> محظور</span> }

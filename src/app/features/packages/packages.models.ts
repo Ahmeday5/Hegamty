@@ -51,6 +51,19 @@ export function durationMeta(days: number): PeriodMeta {
   return { label: `${days} يوم`, per: `كل ${days} يوم`, months, unit: months >= 3 && months <= 10 ? 'أشهر' : 'شهرًا', days };
 }
 
+// ─────────── package type ───────────
+
+/** Wire values `Standard` / `Trial` / `Vip`. */
+export type PackageType = 'standard' | 'trial' | 'vip';
+
+export const PACKAGE_TYPE_META: Record<PackageType, { label: string; hint: string; chip: string }> = {
+  standard: { label: 'عادية', hint: 'باقة اشتراك أساسية', chip: 'chip--slate' },
+  trial: { label: 'تجريبية', hint: 'لتجربة المنصة — يمكن أن تكون مجانية', chip: 'chip--teal' },
+  vip: { label: 'VIP', hint: 'باقة مميزة بمزايا إضافية', chip: 'chip--purple' },
+};
+
+export const PACKAGE_TYPES = Object.keys(PACKAGE_TYPE_META) as PackageType[];
+
 // ─────────── catalog ───────────
 
 export interface TechPackage {
@@ -58,6 +71,7 @@ export interface TechPackage {
   countryId: string;
   countryName: string;
   currency: string;
+  type: PackageType;
   name: string;
   description: string;
   durationDays: number;
@@ -93,7 +107,7 @@ export const PACKAGE_STATUS_FILTER: Record<PackageStatusFilter, { label: string;
   inactive: { label: 'موقوفة', active: false },
 };
 
-// ─────────── subscription states (shared by the API model and the demo) ───────────
+// ─────────── subscription states ───────────
 
 export type SubscriptionState = 'active' | 'expiring' | 'upcoming' | 'expired';
 
@@ -107,29 +121,3 @@ export const SUB_STATE_META: Record<SubscriptionState | 'none', { label: string;
 
 /** A valid subscription with ≤ this many days left counts as "expiring". */
 export const EXPIRING_DAYS = 7;
-
-// ─────────── demo subscriptions (dashboard / legacy people pages) ───────────
-
-export interface Subscription {
-  id: string;
-  technicianId: string;
-  packageId: string;
-  countryId: string;
-  /** Price paid at purchase time (packages can be repriced later). */
-  price: number;
-  startedAt: string;
-  endsAt: string;
-}
-
-/** A technician's current package at a glance (the "الباقة الحالية" card). */
-export interface SubscriptionSummary {
-  sub: Subscription | undefined;
-  pkg: TechPackage | undefined;
-  state: SubscriptionState | 'none';
-  /** Days remaining (never negative). */
-  left: number;
-  /** Share of the period remaining, 0–100. */
-  pct: number;
-  /** Every subscription, newest first. */
-  history: Subscription[];
-}

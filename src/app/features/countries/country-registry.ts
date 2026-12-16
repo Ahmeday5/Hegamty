@@ -40,6 +40,18 @@ const MOROCCO_REGION = term('جهة', 'جهتان', 'جهات');
 const PROVINCE = term('إقليم', 'إقليمان', 'أقاليم', 'm');
 const ISLAND = term('جزيرة', 'جزيرتان', 'جزر');
 
+/** Wire enum `DivisionType`. */
+export type DivisionType = 'Governorate' | 'State' | 'Emirate' | 'Province' | 'Region';
+
+/** The backend enum closest to a local division term (it has no municipality / island). */
+export function divisionTypeOf(t: DivisionTerm): DivisionType {
+  if (t === REGION || t === MOROCCO_REGION) return 'Region';
+  if (t === EMIRATE) return 'Emirate';
+  if (t === STATE) return 'State';
+  if (t === PROVINCE) return 'Province';
+  return 'Governorate';
+}
+
 /** Used for any country that isn't in the registry. */
 export const DEFAULT_DIVISION: DivisionTerm = GOVERNORATE;
 

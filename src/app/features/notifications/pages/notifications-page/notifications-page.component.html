@@ -1,0 +1,144 @@
+<section class="page">
+  <header class="page-head fx">
+    <div>
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a routerLink="/dashboard">الرئيسية</a>
+        <span class="crumbs__sep">/</span>
+        <span class="crumbs__current">الإشعارات</span>
+      </nav>
+      <h1 class="page-head__title">الإشعارات</h1>
+      <p class="page-head__sub">تنبيهات لوحة التحكم والرسائل المرسلة لمستخدمي التطبيق — {{ countryLabel() }}</p>
+    </div>
+    <div class="page-head__actions">
+      <button type="button" class="icon-btn icon-btn--outline icon-btn--green" data-tip="تحديث" aria-label="تحديث"
+        [disabled]="state() === 'loading'" [class.is-spinning]="state() === 'loading'" (click)="reload()">
+        <app-icon name="refresh" [size]="16" />
+      </button>
+      <button type="button" class="btn btn-pr" (click)="composing.set(true)"><app-icon name="send" [size]="16" /> إرسال إشعار</button>
+    </div>
+  </header>
+
+  <div class="panel fx np-panel" style="--d: 1">
+    <div class="status-bar">
+      <div class="seg" role="tablist" aria-label="القسم">
+        <button type="button" class="seg__btn" role="tab" [class.is-on]="active() === 'inbox'" [attr.aria-selected]="active() === 'inbox'" (click)="select('inbox')">
+          إشعارات اللوحة @if (unreadTotal()) { <span class="seg__count">{{ unreadTotal() | num }}</span> }
+        </button>
+        <button type="button" class="seg__btn" role="tab" [class.is-on]="active() === 'sent'" [attr.aria-selected]="active() === 'sent'" (click)="select('sent')">
+          الرسائل المرسلة
+        </button>
+      </div>
+      @if (active() === 'inbox') {
+        <div class="np-tools">
+          <label class="np-check">
+            <input type="checkbox" [checked]="unreadOnly()" (change)="unreadOnly.set($any($event.target).checked)" /> غير المقروءة فقط
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" [disabled]="!unreadTotal()" (click)="markAllRead()">
+            <app-icon name="check" [size]="14" /> تعليم الكل كمقروء
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (state() === 'error') {
+      <div class="empty">
+        <span class="empty__icon empty__icon--red"><app-icon name="alert" [size]="26" /></span>
+        <p class="empty__title">{{ error() }}</p>
+        <button type="button" class="btn btn-soft btn-sm" (click)="reload()"><app-icon name="refresh" [size]="14" /> إعادة المحاولة</button>
+      </div>
+    } @else if (active() === 'inbox') {
+      <ul class="np-list" [class.is-stale]="state() === 'loading' && inbox().length" [attr.aria-busy]="state() === 'loading'">
+        @if (state() === 'loading' && !inbox().length) {
+          @for (r of [1, 2, 3, 4, 5]; track r) { <li class="np-item" aria-hidden="true"><span class="skel np-skel"></span></li> }
+        } @else {
+          @for (n of inbox(); track n.id; let i = $index) {
+            <li class="np-item fx" [class.is-unread]="!n.read" [style.--d]="i % 10" role="button" tabindex="0" (click)="open(n)" (keydown.enter)="open(n)">
+              <span class="tile tile--sm tile--{{ typeMeta[n.type].tone }}"><app-icon [name]="typeMeta[n.type].icon" [size]="16" /></span>
+              <div class="np-item__body">
+                <div class="np-item__top">
+                  <strong>{{ n.title || typeMeta[n.type].label }}</strong>
+                  <time>{{ n.createdAt | relTime }}</time>
+                </div>
+                @if (n.body) { <p>{{ n.body }}</p> }
+                <span class="np-item__meta">{{ typeMeta[n.type].label }}@if (n.countryName) { · {{ n.countryName }} }</span>
+              </div>
+              <div class="np-item__actions" (click)="$event.stopPropagation()">
+                @if (!n.read) {
+                  <button type="button" class="icon-btn icon-btn--sm" data-tip="تعليم كمقروء" aria-label="تعليم كمقروء" (click)="markRead(n)">
+                    <app-icon name="check" [size]="14" />
+                  </button>
+                }
+                <button type="button" class="icon-btn icon-btn--sm icon-btn--red" data-tip="حذف" aria-label="حذف الإشعار" (click)="remove(n, $event)">
+                  <app-icon name="trash" [size]="14" />
+                </button>
+              </div>
+            </li>
+          } @empty {
+            <li class="empty">
+              <span class="empty__icon"><app-icon name="bell" [size]="26" /></span>
+              <p class="empty__title">{{ unreadOnly() ? 'لا توجد إشعارات غير مقروءة' : 'لا توجد إشعارات' }}</p>
+            </li>
+          }
+        }
+      </ul>
+      @if (inboxPage().count > inboxPage().pageSize) {
+        <div class="np-foot">
+          <app-pagination [pageIndex]="inboxPage().pageIndex" [pageSize]="inboxPage().pageSize" [count]="inboxPage().count"
+            [totalPages]="inboxPage().totalPages" [pageSizeOptions]="pageSizes" [disabled]="state() === 'loading'"
+            (pageChange)="load('inbox', $event)" (pageSizeChange)="load('inbox', 1, $event)" />
+        </div>
+      }
+    } @else {
+      <div class="dtable-wrap" [attr.aria-busy]="state() === 'loading'">
+        <table class="dtable" [class.is-stale]="state() === 'loading' && sent().length">
+          <thead>
+            <tr><th>الرسالة</th><th>المستلمون</th><th>الدولة</th><th>القراءة</th><th>الحالة</th><th>أرسلها</th><th>التاريخ</th></tr>
+          </thead>
+          <tbody>
+            @if (state() === 'loading' && !sent().length) {
+              @for (r of [1, 2, 3, 4, 5]; track r) {
+                <tr class="skel-row" aria-hidden="true">@for (c of [1, 2, 3, 4, 5, 6, 7]; track c) { <td><span class="skel" [style.width.px]="40 + ((r * 13 + c * 17) % 50)"></span></td> }</tr>
+              }
+            } @else {
+              @for (b of sent(); track b.id) {
+                <tr>
+                  <td class="np-msg"><strong>{{ b.title || '—' }}</strong><span>{{ b.body }}</span></td>
+                  <td>
+                    <div class="who__txt"><strong>{{ audienceLabel(b) }}</strong><span>{{ b.recipientsCount | num }} مستلم</span></div>
+                  </td>
+                  <td class="muted">{{ b.countryName || 'كل الدول' }}</td>
+                  <td>
+                    <div class="np-read" [attr.aria-label]="readShare(b) + '% قرأوا الرسالة'">
+                      <span class="np-read__bar"><i [style.width.%]="readShare(b)"></i></span>
+                      <small>{{ b.readCount | num }} ({{ readShare(b) }}%)</small>
+                    </div>
+                  </td>
+                  <td><span class="chip chip--dot {{ statusMeta[b.status].chip }}">{{ statusMeta[b.status].label }}</span></td>
+                  <td class="muted">{{ b.sentByAdminName || '—' }}</td>
+                  <td class="muted">{{ b.createdAt | arDate: true }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7">
+                  <div class="empty">
+                    <span class="empty__icon"><app-icon name="send" [size]="26" /></span>
+                    <p class="empty__title">لم تُرسل أي رسائل بعد</p>
+                    <button type="button" class="btn btn-soft btn-sm" (click)="composing.set(true)">إرسال إشعار</button>
+                  </div>
+                </td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (sentPage().count > sentPage().pageSize) {
+        <div class="np-foot">
+          <app-pagination [pageIndex]="sentPage().pageIndex" [pageSize]="sentPage().pageSize" [count]="sentPage().count"
+            [totalPages]="sentPage().totalPages" [pageSizeOptions]="pageSizes" [disabled]="state() === 'loading'"
+            (pageChange)="load('sent', $event)" (pageSizeChange)="load('sent', 1, $event)" />
+        </div>
+      }
+    }
+  </div>
+</section>
+
+<app-send-notification-dialog [open]="composing()" (closed)="composing.set(false)" (sent)="onSent()" />

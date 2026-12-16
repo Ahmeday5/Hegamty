@@ -89,16 +89,68 @@
     flex: 1 1 340px;
     max-width: 560px;
   }
-  &__date {
+  &__chip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    min-height: 26px;
     padding: 3px 10px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.12);
     border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--white);
+    font-family: inherit;
     font-size: 11.5px;
     font-weight: 500;
+    transition:
+      background 0.2s,
+      border-color 0.2s;
+
+    &--btn,
+    &--input {
+      cursor: pointer;
+      &:hover,
+      &:focus-within {
+        background: rgba(255, 255, 255, 0.2);
+        border-color: rgba(255, 255, 255, 0.32);
+      }
+    }
+    &--btn:disabled {
+      cursor: progress;
+      opacity: 0.75;
+    }
+    &--icon {
+      width: 26px;
+      padding: 0;
+      justify-content: center;
+    }
+    &--icon.is-spinning app-icon {
+      animation: dash-spin 0.9s linear infinite;
+    }
+
+    &.is-set {
+      background: rgba(255, 255, 255, 0.24);
+      border-color: rgba(255, 255, 255, 0.45);
+      font-weight: 600;
+    }
+
+    select option {
+      color: var(--txt);
+      background: var(--white);
+    }
+
+    input,
+    select {
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      color-scheme: dark;
+      cursor: pointer;
+    }
   }
   &__title {
     margin: 8px 0 4px;
@@ -234,11 +286,87 @@
 
 .hero__meta {
   display: flex;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
 .spaced {
   margin-bottom: 18px;
+}
+
+/* ═════════ Loading / refresh / error states ═════════ */
+.content {
+  transition: opacity 0.25s;
+  &.is-stale {
+    opacity: 0.55;
+  }
+}
+.alert-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--re-l);
+  border: 1px solid #f3c9c9;
+  color: var(--re);
+
+  p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+}
+.empty__icon--red {
+  background: var(--re-l);
+  color: var(--re);
+}
+
+.glass--skel .glass__icon {
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+}
+.glass--skel > div {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+}
+.skel--glass {
+  width: 80%;
+  height: 10px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.28) 40%, rgba(255, 255, 255, 0.14) 80%);
+  background-size: 200% 100%;
+}
+.skel--short {
+  width: 40%;
+  height: 14px;
+}
+.kpi-skel {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.skel--tile {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+.skel--value {
+  width: 45%;
+  height: 22px;
+}
+.chart-skel {
+  height: 240px;
+  margin-top: 16px;
+  border-radius: 14px;
+}
+.donut-skel {
+  width: 180px;
+  height: 180px;
+  margin: 24px auto 0;
 }
 
 /* ═════════ Countries ═════════ */
@@ -271,6 +399,11 @@
   }
   &.is-off {
     opacity: 0.6;
+  }
+  &:disabled {
+    cursor: default;
+    transform: none;
+    box-shadow: none;
   }
 
   &__head {
@@ -480,6 +613,9 @@
 }
 
 /* ═════════ Recent bookings ═════════ */
+.recent {
+  margin-top: 16px;
+}
 .who {
   display: inline-flex;
   align-items: center;
@@ -506,12 +642,20 @@
     stroke-dashoffset: 0;
   }
 }
+@keyframes dash-spin {
+  to {
+    rotate: 360deg;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .hero__orb,
   .hero__waves path,
   .tech {
     animation: none;
+  }
+  .hero__chip--icon.is-spinning app-icon {
+    animation-duration: 3s;
   }
   .hero__waves path {
     stroke-dashoffset: 0;

@@ -1,5 +1,5 @@
 <section class="page">
-  <!-- ── Hero ── -->
+  <!-- ── Hero + filters ── -->
   <div class="hero fx">
     <div class="hero__bg" aria-hidden="true">
       <span class="hero__orb hero__orb--1"></span>
@@ -13,16 +13,35 @@
 
     <div class="hero__main">
       <div class="hero__meta">
-        <span class="hero__date"><app-icon name="calendar" [size]="15" /> {{ today }}</span>
-        <span class="hero__date">
+        <span class="hero__chip" data-tip="تتغيّر من مُبدّل الدولة في الأعلى">
           @if (scope.country(); as c) { <app-country-flag [countryId]="c.id" [size]="16" /> {{ c.name }} }
           @else { <app-icon name="globe" [size]="14" /> كل الدول }
         </span>
+        <label class="hero__chip hero__chip--input" [class.is-set]="referenceDate()" data-tip="الأرقام محسوبة حتى هذا اليوم">
+          <app-icon name="calendar" [size]="15" />
+          <input type="date" [value]="referenceDate() ?? ''" aria-label="فلترة حسب التاريخ"
+            (change)="setReferenceDate($any($event.target).value)" />
+        </label>
+        @if (referenceDate()) {
+          <button type="button" class="hero__chip hero__chip--btn" (click)="clearDate()">
+            <app-icon name="x" [size]="13" /> مسح التاريخ
+          </button>
+        }
+        <button type="button" class="hero__chip hero__chip--btn hero__chip--icon" [class.is-spinning]="store.status() === 'loading'"
+          [disabled]="store.status() === 'loading'" data-tip="تحديث" aria-label="تحديث البيانات" (click)="reload()">
+          <app-icon name="refresh" [size]="14" />
+        </button>
       </div>
       <h1 class="hero__title">{{ greeting }}، <span class="hero__name">{{ user()?.name }}</span></h1>
       <p class="hero__text">
-        لديك <strong>{{ hero().liveNow | num }} جلسة</strong> جارية الآن و<strong>{{ hero().pendingJoins }} حساب</strong>
-        جديد بانتظار التفعيل{{ scope.country() ? ' في ' + scope.label() : '' }}.
+        @if (hero(); as h) {
+          {{ isToday() ? 'حجوزات اليوم' : 'حجوزات يوم ' + dayTitle() }}:
+          <strong>{{ h.todayBookings | num }} حجز</strong>، منها <strong>{{ h.todayConfirmed | num }} مؤكد</strong>{{ shownCountry() ? ' في ' + shownCountry()!.name : '' }}.
+        } @else if (store.initialLoading()) {
+          جارٍ تحميل ملخص اليوم…
+        } @else {
+          ملخص سريع لأداء المنصة.
+        }
       </p>
       <div class="hero__actions">
         <a class="hero__btn hero__btn--solid" routerLink="/bookings">
@@ -35,230 +54,282 @@
     </div>
 
     <div class="hero__stats">
-      <div class="glass fx" style="--d: 2">
-        <span class="glass__icon"><app-icon name="calendar" [size]="17" /></span>
-        <div><p>حجوزات اليوم</p><strong [appCountUp]="hero().todayCount"></strong></div>
-      </div>
-      <div class="glass fx" style="--d: 3">
-        <span class="glass__icon"><app-icon name="stethoscope" [size]="17" /></span>
-        <div><p>فنيون مشتركون</p><strong><span [appCountUp]="hero().subscribedTechs"></span><small> / {{ hero().techCount }}</small></strong></div>
-      </div>
-      <div class="glass fx" style="--d: 4">
-        <span class="glass__icon"><app-icon name="activity" [size]="17" /></span>
-        <div><p>جلسات جارية الآن</p><strong [appCountUp]="hero().liveNow"></strong></div>
-      </div>
+      @if (hero(); as h) {
+        <div class="glass fx" style="--d: 2">
+          <span class="glass__icon"><app-icon name="calendar" [size]="17" /></span>
+          <div><p>{{ isToday() ? 'حجوزات اليوم' : 'حجوزات اليوم المرجعي' }}</p><strong [appCountUp]="h.todayBookings"></strong></div>
+        </div>
+        <div class="glass fx" style="--d: 3" [attr.data-tip]="h.subscribedShare + '% من الفنيين المعتمدين'">
+          <span class="glass__icon"><app-icon name="stethoscope" [size]="17" /></span>
+          <div><p>فنيون مشتركون</p><strong><span [appCountUp]="h.subscribed"></span><small> / {{ h.approved | num }}</small></strong></div>
+        </div>
+        <div class="glass fx" style="--d: 4">
+          <span class="glass__icon"><app-icon name="car" [size]="17" /></span>
+          <div><p>سائقون نشطون</p><strong [appCountUp]="h.activeDrivers"></strong></div>
+        </div>
+      } @else {
+        @for (i of [0, 1, 2]; track i) {
+          <div class="glass glass--skel" aria-hidden="true"><span class="glass__icon"></span><div><span class="skel skel--glass"></span><span class="skel skel--glass skel--short"></span></div></div>
+        }
+      }
     </div>
   </div>
 
-  <!-- ── KPIs ── -->
-  <div class="grid grid--4">
-    <app-kpi-card class="fx" style="--d: 1" [label]="scope.isAll() ? 'اشتراكات الباقات (30 يومًا)' : 'إيرادات الباقات (30 يومًا)'"
-      [value]="kpis().packages.value" [suffix]="scope.currency()" icon="award" tone="green" [trend]="kpis().packages.trend"
-      [spark]="kpis().packages.spark" [hint]="scope.isAll() ? 'اختر دولة لعرض الإيرادات بعملتها' : 'اشتراكات الفنيين الجديدة'" />
-    <app-kpi-card class="fx" style="--d: 2" label="الحجوزات (30 يومًا)" [value]="kpis().bookings.value" icon="calendar" tone="blue"
-      [trend]="kpis().bookings.trend" [spark]="kpis().bookings.spark" />
-    <app-kpi-card class="fx" style="--d: 3" label="العملاء المسجلون" [value]="kpis().customers.value" icon="users" tone="amber"
-      [trend]="kpis().customers.trend" [spark]="kpis().customers.spark" hint="النمو حسب التسجيلات الجديدة" />
-    <app-kpi-card class="fx" style="--d: 4" label="متوسط التقييم" [value]="kpis().rating.value" [decimals]="1" suffix="/ 5" icon="star"
-      tone="purple" [trend]="kpis().rating.trend" [spark]="kpis().rating.spark" hint="آخر 90 يومًا" />
-  </div>
+  @if (store.initialLoading()) {
+    <!-- ── First load ── -->
+    <div class="grid grid--4" aria-busy="true" aria-label="جارٍ تحميل لوحة التحكم">
+      @for (i of [0, 1, 2, 3]; track i) {
+        <div class="panel kpi-skel"><span class="skel skel--tile"></span><span class="skel" style="width: 60%"></span><span class="skel skel--value"></span></div>
+      }
+    </div>
+    <div class="grid grid--main">
+      <div class="panel"><div class="panel__body"><span class="skel" style="width: 30%"></span><span class="skel chart-skel"></span></div></div>
+      <div class="panel"><div class="panel__body"><span class="skel" style="width: 50%"></span><span class="skel skel--circle donut-skel"></span></div></div>
+    </div>
+  } @else if (data()) {
+    @if (store.error(); as err) {
+      <div class="alert-bar fx" role="alert">
+        <app-icon name="alert" [size]="18" />
+        <p>تعذّر تحديث البيانات — تُعرض آخر نسخة محمّلة. <span class="muted">{{ err }}</span></p>
+        <button type="button" class="btn btn-sm btn-soft" (click)="reload()"><app-icon name="refresh" [size]="14" /> إعادة المحاولة</button>
+      </div>
+    }
 
-  <!-- ── Countries overview (all-countries view) ── -->
-  @if (scope.isAll()) {
-    <div class="panel fx spaced" style="--d: 5">
-      <div class="panel__head">
-        <div>
-          <h2 class="panel__title">الأداء حسب الدولة</h2>
-          <p class="panel__sub">حجوزات آخر 30 يومًا — اضغط على دولة لعرض بياناتها.</p>
+    <div class="content" [class.is-stale]="store.refreshing()" [attr.aria-busy]="store.refreshing()">
+      <!-- ── KPIs ── -->
+      @if (kpis(); as k) {
+        <div class="grid grid--4">
+          <app-kpi-card class="fx" style="--d: 1" label="اشتراكات الباقات (30 يومًا)" [value]="k.subscriptions30Days.value" icon="award" tone="green"
+            [trend]="k.subscriptions30Days.trend" hint="اشتراكات الفنيين الجديدة" />
+          <app-kpi-card class="fx" style="--d: 2" label="الحجوزات (30 يومًا)" [value]="k.bookings30Days.value" icon="calendar" tone="blue"
+            [trend]="k.bookings30Days.trend" [spark]="k.bookingsSpark" hint="مقارنة بالـ 30 يومًا السابقة" />
+          <app-kpi-card class="fx" style="--d: 3" label="العملاء المسجلون" [value]="k.registeredClients.value" icon="users" tone="amber"
+            [trend]="k.registeredClients.trend" hint="النمو حسب التسجيلات الجديدة" />
+          <app-kpi-card class="fx" style="--d: 4" label="متوسط التقييم" [value]="k.averageRating.value" [decimals]="1" suffix="/ 5" icon="star"
+            tone="purple" [trend]="k.averageRating.trend" hint="تقييمات العملاء للفنيين" />
         </div>
-        <a class="btn btn-ghost btn-sm" routerLink="/countries">إدارة الدول <app-icon name="chevron-left" [size]="15" /></a>
-      </div>
-      <div class="panel__body countries">
-        @for (r of byCountry(); track r.country.id; let i = $index) {
-          <button type="button" class="ctry" [class.is-off]="!r.services" [style.--d]="i" (click)="scope.select(r.country.id)">
-            <div class="ctry__head">
-              <app-country-flag [countryId]="r.country.id" [size]="30" />
+      }
+
+      <!-- ── Countries overview (all-countries view) ── -->
+      @if (shownAll() && countryRows().length) {
+        <div class="panel fx spaced" style="--d: 5">
+          <div class="panel__head">
+            <div>
+              <h2 class="panel__title">الأداء حسب الدولة</h2>
+              <p class="panel__sub">الحجوزات والحسابات في كل دولة — اضغط على دولة لعرض بياناتها.</p>
+            </div>
+            <a class="btn btn-ghost btn-sm" routerLink="/countries">إدارة الدول <app-icon name="chevron-left" [size]="15" /></a>
+          </div>
+          <div class="panel__body countries">
+            @for (r of countryRows(); track r.countryId; let i = $index) {
+              <button type="button" class="ctry" [class.is-off]="!r.services" [style.--d]="i" [disabled]="!r.known"
+                [attr.aria-label]="'عرض بيانات ' + r.countryName" (click)="openCountry(r.countryId)">
+                <div class="ctry__head">
+                  <app-country-flag [countryId]="r.countryId" [name]="r.countryName" [size]="30" />
+                  <div>
+                    <strong>{{ r.countryName }}</strong>
+                    <span>{{ r.currency }}@if (r.currency) { · }{{ r.divisions }}</span>
+                  </div>
+                  @if (!r.services) { <span class="chip chip--slate">بدون خدمات</span> }
+                </div>
+                <div class="ctry__rev">
+                  <strong>{{ r.bookings | num }} <small>حجز</small></strong>
+                  <div class="bar bar--brand"><span class="bar__fill" [style.width.%]="r.share" [style.--d]="i"></span></div>
+                </div>
+                <dl class="ctry__stats">
+                  <div><dt>عملاء</dt><dd>{{ r.clients | num }}</dd></div>
+                  <div><dt>فنيون</dt><dd>{{ r.specialists | num }}</dd></div>
+                  <div><dt>مشتركون</dt><dd>{{ r.subscribers | num }}</dd></div>
+                  <div><dt>خدمات</dt><dd>{{ r.services | num }}</dd></div>
+                </dl>
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- ── Volume + status ── -->
+      <div class="grid grid--main">
+        @if (volume(); as v) {
+          <div class="panel fx" style="--d: 6">
+            <div class="panel__head">
               <div>
-                <strong>{{ r.country.name }}</strong>
-                <span>{{ r.country.currency }} · {{ r.country.governorates.length | divisions: r.country.division }}</span>
+                <h2 class="panel__title">حركة الحجوزات</h2>
+                <p class="panel__sub">
+                  <strong class="rev-total">{{ v.total | num }} حجز</strong>
+                  <span class="chip" [class.chip--green]="v.delta >= 0" [class.chip--red]="v.delta < 0">
+                    <app-icon [name]="v.delta >= 0 ? 'trending-up' : 'trending-down'" [size]="13" />
+                    {{ v.delta >= 0 ? '+' : '' }}{{ v.delta | num: 1 }}%
+                  </span>
+                  مقارنة بالفترة السابقة
+                </p>
               </div>
-              @if (!r.services) { <span class="chip chip--slate">بدون خدمات</span> }
+              <div class="seg" role="group" aria-label="فترة الرسم البياني">
+                @for (p of periods; track p.id) {
+                  <button type="button" class="seg__btn" [class.is-on]="period() === p.id" [attr.aria-pressed]="period() === p.id"
+                    (click)="period.set(p.id)">{{ p.label }}</button>
+                }
+              </div>
             </div>
-            <div class="ctry__rev">
-              <strong>{{ r.bookings | num }} <small>حجز</small></strong>
-              <div class="bar bar--brand"><span class="bar__fill" [style.width.%]="r.share" [style.--d]="i"></span></div>
+            <div class="panel__body">
+              @if (v.labels.length) {
+                <div class="legend">
+                  @for (s of v.series; track s.name) {
+                    <span><i [style.background]="s.color"></i> {{ s.name }}</span>
+                  }
+                </div>
+                <app-area-chart [labels]="v.labels" [series]="v.series" [height]="260" unit="حجز" ariaLabel="رسم بياني لحركة الحجوزات" />
+              } @else {
+                <div class="empty"><span class="empty__icon"><app-icon name="chart" [size]="24" /></span><p class="empty__title">لا توجد بيانات للفترة</p></div>
+              }
             </div>
-            <dl class="ctry__stats">
-              <div><dt>عملاء</dt><dd>{{ r.customers | num }}</dd></div>
-              <div><dt>فنيون</dt><dd>{{ r.technicians | num }}</dd></div>
-              <div><dt>مشتركون</dt><dd>{{ r.subscribed | num }}</dd></div>
-              <div><dt>خدمات</dt><dd>{{ r.services | num }}</dd></div>
-            </dl>
-          </button>
+          </div>
         }
+
+        <div class="panel fx" style="--d: 7">
+          <div class="panel__head">
+            <div>
+              <h2 class="panel__title">حالة الحجوزات</h2>
+              <p class="panel__sub">توزيع الحجوزات حسب الحالة</p>
+            </div>
+          </div>
+          <div class="panel__body">
+            @if (statusTotal()) {
+              <app-donut-chart [segments]="statusSegments()" centerLabel="إجمالي الحجوزات" />
+            } @else {
+              <div class="empty"><span class="empty__icon"><app-icon name="calendar" [size]="24" /></span><p class="empty__title">لا توجد حجوزات بعد</p></div>
+            }
+          </div>
+        </div>
       </div>
+
+      <!-- ── Governorates + technicians + services ── -->
+      <div class="grid grid--3">
+        <div class="panel fx" style="--d: 8">
+          <div class="panel__head">
+            <div>
+              <h2 class="panel__title">الحجوزات حسب المحافظة</h2>
+              <p class="panel__sub">أعلى المحافظات من حيث عدد الحجوزات</p>
+            </div>
+          </div>
+          <div class="panel__body">
+            @if (governorates().values.length) {
+              <app-bar-chart [labels]="governorates().labels" [values]="governorates().values" [height]="270" ariaLabel="الحجوزات حسب المحافظة" />
+            } @else {
+              <div class="empty"><span class="empty__icon"><app-icon name="map-pin" [size]="24" /></span><p class="empty__title">لا توجد حجوزات بعد</p></div>
+            }
+          </div>
+        </div>
+
+        <div class="panel fx" style="--d: 9">
+          <div class="panel__head">
+            <div>
+              <h2 class="panel__title">أفضل الفنيين أداءً</h2>
+              <p class="panel__sub">حسب الجلسات المكتملة والتقييم</p>
+            </div>
+            <a class="btn btn-ghost btn-sm" routerLink="/technicians">عرض الكل</a>
+          </div>
+          <div class="panel__body">
+            <ol class="techs">
+              @for (t of topSpecialists(); track t.id; let i = $index) {
+                <li class="tech" [style.--d]="i">
+                  <span class="tech__rank" [class.is-gold]="i === 0">{{ i + 1 }}</span>
+                  <app-avatar [name]="t.name" [size]="40" />
+                  <a class="tech__info" [routerLink]="['/technicians', t.id]">
+                    <strong>{{ t.name }}</strong>
+                    <span>{{ t.completedSessions | num }} جلسة مكتملة @if (shownAll() && t.countryName) { · {{ t.countryName }} }</span>
+                    <div class="bar bar--brand"><span class="bar__fill" [style.width.%]="t.pct" [style.--d]="i"></span></div>
+                  </a>
+                  <span class="tech__rating"><app-icon name="star" [size]="14" [filled]="true" /> {{ t.rating | num: 1 }}</span>
+                </li>
+              } @empty {
+                <li class="empty"><span class="empty__icon"><app-icon name="stethoscope" [size]="24" /></span><p class="empty__title">لا يوجد فنيون بتقييمات بعد</p></li>
+              }
+            </ol>
+          </div>
+        </div>
+
+        <div class="panel fx" style="--d: 10">
+          <div class="panel__head">
+            <div>
+              <h2 class="panel__title">الخدمات الأكثر طلبًا</h2>
+              <p class="panel__sub">نسبة كل خدمة من إجمالي الخدمات المحجوزة</p>
+            </div>
+          </div>
+          <div class="panel__body">
+            <ul class="services">
+              @for (s of services(); track s.name; let i = $index) {
+                <li [style.--d]="i">
+                  <div class="services__head">
+                    <span class="services__name"><i [style.background]="s.color"></i> {{ s.name }}</span>
+                    <span><small class="muted">{{ s.count | num }} حجز · </small><strong>{{ s.percentage | num: 1 }}%</strong></span>
+                  </div>
+                  <div class="bar"><span class="bar__fill" [style.width.%]="s.width" [style.background]="s.color" [style.--d]="i"></span></div>
+                </li>
+              } @empty {
+                <li class="empty"><p class="empty__title">لا توجد خدمات محجوزة بعد</p></li>
+              }
+            </ul>
+            <div class="mini-stats">
+              <div><span class="tile tile--sm tile--teal"><app-icon name="car" [size]="16" /></span><p>سائقون نشطون</p><strong>{{ drivers().activeDrivers | num }}</strong></div>
+              <div><span class="tile tile--sm tile--pink"><app-icon name="home" [size]="16" /></span><p>جلسات بسائق (30 يومًا)</p><strong>{{ drivers().sessions30Days | num }}</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Recent bookings ── -->
+      <div class="panel fx" style="--d: 11">
+        <div class="panel__head">
+          <div>
+            <h2 class="panel__title">أحدث الحجوزات</h2>
+            <p class="panel__sub">آخر الحجوزات حسب الموعد</p>
+          </div>
+          <a class="btn btn-soft btn-sm" routerLink="/bookings">
+            كل الحجوزات <app-icon name="chevron-left" [size]="15" />
+          </a>
+        </div>
+        <div class="dtable-wrap recent">
+          <table class="dtable">
+            <thead>
+              <tr>
+                <th>رقم الحجز</th>
+                @if (shownAll()) { <th>الدولة</th> }
+                <th>العميل</th><th>الخدمة</th><th>الفني</th><th>الموعد</th><th>المبلغ</th><th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (b of recent(); track b.id; let i = $index) {
+                <tr [style.--d]="i">
+                  <td><app-booking-ref [bookingId]="b.id" /></td>
+                  @if (shownAll()) { <td class="muted">{{ b.countryName || '—' }}</td> }
+                  <td>
+                    <span class="who">
+                      <app-avatar [name]="b.clientName" [size]="34" />
+                      <span><strong>{{ b.clientName }}</strong>@if (b.governorate) { <small>{{ b.governorate }}</small> }</span>
+                    </span>
+                  </td>
+                  <td>{{ b.serviceName }}</td>
+                  <td>{{ b.specialistName }}</td>
+                  <td class="muted">{{ b.date | arDate: true }}</td>
+                  <td class="num">{{ b.totalPrice | money: b.currency }}</td>
+                  <td><span class="chip chip--dot {{ statusMeta[b.status].chip }}">{{ statusMeta[b.status].label }}</span></td>
+                </tr>
+              } @empty {
+                <tr><td [attr.colspan]="shownAll() ? 8 : 7"><div class="empty"><p class="empty__title">لا توجد حجوزات بعد</p></div></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  } @else {
+    <!-- ── Failed with nothing to show ── -->
+    <div class="panel empty fx">
+      <span class="empty__icon empty__icon--red"><app-icon name="alert" [size]="26" /></span>
+      <p class="empty__title">تعذّر تحميل لوحة التحكم</p>
+      <p class="empty__text">{{ store.error() || 'حدث خطأ غير متوقع.' }}</p>
+      <button type="button" class="btn btn-pr btn-sm" (click)="reload()"><app-icon name="refresh" [size]="14" /> إعادة المحاولة</button>
     </div>
   }
-
-  <!-- ── Revenue + status ── -->
-  <div class="grid grid--main">
-    <div class="panel fx" style="--d: 6">
-      <div class="panel__head">
-        <div>
-          <h2 class="panel__title">حركة الحجوزات</h2>
-          <p class="panel__sub">
-            <strong class="rev-total">{{ volume().total | num }} حجز</strong>
-            <span class="chip" [class.chip--green]="volume().delta >= 0" [class.chip--red]="volume().delta < 0">
-              <app-icon [name]="volume().delta >= 0 ? 'trending-up' : 'trending-down'" [size]="13" />
-              {{ volume().delta >= 0 ? '+' : '' }}{{ volume().delta | num: 1 }}%
-            </span>
-            {{ volume().compareLabel }}
-          </p>
-        </div>
-        <div class="seg">
-          @for (p of periods; track p.id) {
-            <button type="button" class="seg__btn" [class.is-on]="period() === p.id" (click)="period.set(p.id)">{{ p.label }}</button>
-          }
-        </div>
-      </div>
-      <div class="panel__body">
-        <div class="legend">
-          @for (s of volume().series; track s.name) {
-            <span><i [style.background]="s.color"></i> {{ s.name }}</span>
-          }
-        </div>
-        <app-area-chart [labels]="volume().labels" [series]="volume().series" [height]="260" unit="حجز" ariaLabel="رسم بياني للحجوزات" />
-      </div>
-    </div>
-
-    <div class="panel fx" style="--d: 7">
-      <div class="panel__head">
-        <div>
-          <h2 class="panel__title">حالة الحجوزات</h2>
-          <p class="panel__sub">توزيع حجوزات آخر 30 يومًا والقادمة</p>
-        </div>
-      </div>
-      <div class="panel__body">
-        <app-donut-chart [segments]="bookingStatus()" centerLabel="إجمالي الحجوزات" />
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Cities + technicians + services ── -->
-  <div class="grid grid--3">
-    <div class="panel fx" style="--d: 8">
-      <div class="panel__head">
-        <div>
-          <h2 class="panel__title">الحجوزات حسب المدينة</h2>
-          <p class="panel__sub">أعلى المدن من حيث عدد الحجوزات</p>
-        </div>
-      </div>
-      <div class="panel__body">
-        @if (cities().values.length) {
-          <app-bar-chart [labels]="cities().labels" [values]="cities().values" [height]="270" ariaLabel="الحجوزات حسب المدينة" />
-        } @else {
-          <div class="empty"><span class="empty__icon"><app-icon name="map-pin" [size]="24" /></span><p class="empty__title">لا توجد حجوزات بعد</p></div>
-        }
-      </div>
-    </div>
-
-    <div class="panel fx" style="--d: 9">
-      <div class="panel__head">
-        <div>
-          <h2 class="panel__title">أفضل الفنيين أداءً</h2>
-          <p class="panel__sub">حسب الجلسات المكتملة والتقييم</p>
-        </div>
-        <a class="btn btn-ghost btn-sm" routerLink="/technicians">عرض الكل</a>
-      </div>
-      <div class="panel__body">
-        <ol class="techs">
-          @for (t of topTechs(); track t.id; let i = $index) {
-            <li class="tech" [style.--d]="i">
-              <span class="tech__rank" [class.is-gold]="i === 0">{{ i + 1 }}</span>
-              <app-avatar [name]="t.name" [size]="40" />
-              <a class="tech__info" [routerLink]="['/technicians', t.id]">
-                <strong>{{ t.name }}</strong>
-                <span>{{ t.specialty }} · {{ t.sessions | num }} جلسة @if (scope.isAll()) { · {{ t.countryId | countryName }} }</span>
-                <div class="bar bar--brand"><span class="bar__fill" [style.width.%]="t.pct" [style.--d]="i"></span></div>
-              </a>
-              <span class="tech__rating"><app-icon name="star" [size]="14" [filled]="true" /> {{ t.rating | num: 1 }}</span>
-            </li>
-          } @empty {
-            <li class="empty"><p class="empty__title">لا يوجد فنيون في هذه الدولة بعد</p></li>
-          }
-        </ol>
-      </div>
-    </div>
-
-    <div class="panel fx" style="--d: 10">
-      <div class="panel__head">
-        <div>
-          <h2 class="panel__title">الخدمات الأكثر طلبًا</h2>
-          <p class="panel__sub">نسبة كل خدمة من إجمالي الحجوزات</p>
-        </div>
-      </div>
-      <div class="panel__body">
-        <ul class="services">
-          @for (s of services(); track s.label; let i = $index) {
-            <li [style.--d]="i">
-              <div class="services__head">
-                <span class="services__name"><i [style.background]="s.color"></i> {{ s.label }}</span>
-                <strong>{{ s.value }}%</strong>
-              </div>
-              <div class="bar"><span class="bar__fill" [style.width.%]="(s.value / topShare()) * 100" [style.background]="s.color" [style.--d]="i"></span></div>
-            </li>
-          }
-        </ul>
-        <div class="mini-stats">
-          <div><span class="tile tile--sm tile--teal"><app-icon name="car" [size]="16" /></span><p>سائقون نشطون</p><strong>{{ mini().activeDrivers }}</strong></div>
-          <div><span class="tile tile--sm tile--pink"><app-icon name="home" [size]="16" /></span><p>جلسات بسائق (30 يومًا)</p><strong>{{ mini().withDriver }}</strong></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Recent bookings ── -->
-  <div class="panel fx" style="--d: 11">
-    <div class="panel__head">
-      <div>
-        <h2 class="panel__title">أحدث الحجوزات</h2>
-        <p class="panel__sub">الجلسات الجارية والأقرب موعدًا</p>
-      </div>
-      <a class="btn btn-soft btn-sm" routerLink="/bookings">
-        كل الحجوزات <app-icon name="chevron-left" [size]="15" />
-      </a>
-    </div>
-    <div class="dtable-wrap" style="margin-top: 16px">
-      <table class="dtable">
-        <thead>
-          <tr>
-            <th>رقم الحجز</th>
-            @if (scope.isAll()) { <th>الدولة</th> }
-            <th>العميل</th><th>الخدمة</th><th>الفني</th><th>الموعد</th><th>المبلغ</th><th>الحالة</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (b of recent(); track b.id; let i = $index) {
-            <tr class="is-link" [style.--d]="i" routerLink="/bookings">
-              <td class="num">{{ b.id }}</td>
-              @if (scope.isAll()) { <td><app-country-flag [countryId]="b.countryId" [size]="22" /></td> }
-              <td>
-                <span class="who">
-                  <app-avatar [name]="b.customerName" [size]="34" />
-                  <span><strong>{{ b.customerName }}</strong><small>{{ b.city }}</small></span>
-                </span>
-              </td>
-              <td>{{ b.serviceName }}</td>
-              <td>{{ b.technicianName }}</td>
-              <td class="muted">{{ b.date | arDate: true }}</td>
-              <td class="num">{{ b.price | cmoney: b.countryId }}</td>
-              <td><span class="chip chip--dot {{ bookingMeta[b.status].chip }}">{{ bookingMeta[b.status].label }}</span></td>
-            </tr>
-          } @empty {
-            <tr><td colspan="8"><div class="empty"><p class="empty__title">لا توجد حجوزات في هذه الدولة بعد</p></div></td></tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </div>
 </section>

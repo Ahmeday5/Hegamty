@@ -24,7 +24,7 @@ import { apiErrorToMessage } from '../../../../core/utils/api-error.util';
 import { Country } from '../../countries.models';
 import { CountriesStore } from '../../countries.store';
 import { CountryFlagComponent } from '../../country-flag.component';
-import { countDivisions, resolveCountryMeta } from '../../country-registry';
+import { countDivisions, divisionTypeOf, resolveCountryMeta } from '../../country-registry';
 import { DivisionCountPipe } from '../../country.pipes';
 
 /**
@@ -62,9 +62,14 @@ export class CountryFormComponent {
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]],
     nameEn: ['', [Validators.required, Validators.maxLength(60), Validators.pattern(/^[A-Za-z][A-Za-z .'()-]*$/)]],
     currency: ['', [Validators.required, Validators.maxLength(30)]],
+    /** `null` until typed so the field starts empty on create; required and >= 0. */
+    deliveryPricePerKm: this.fb.control<number | null>(null, [Validators.required, Validators.min(0), Validators.max(1_000_000)]),
   });
 
   private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+
+  /** Currency label shown beside the per-km price, following what the admin types. */
+  protected readonly currencyLabel = computed(() => this.value().currency?.trim() || 'العملة');
 
   protected readonly isEdit = computed(() => !!this.country());
   protected readonly title = computed(() => (this.country() ? `تعديل بيانات ${this.country()!.name}` : 'إضافة دولة جديدة'));
@@ -89,7 +94,12 @@ export class CountryFormComponent {
           this.submitted.set(false);
           this.serverError.set(null);
           this.governorates.set([]);
-          this.form.reset({ name: c?.name ?? '', nameEn: c?.nameEn ?? '', currency: c?.currency ?? '' });
+          this.form.reset({
+            name: c?.name ?? '',
+            nameEn: c?.nameEn ?? '',
+            currency: c?.currency ?? '',
+            deliveryPricePerKm: c ? c.deliveryPricePerKm : null,
+          });
         });
       },
       { allowSignalWrites: true },
@@ -123,7 +133,16 @@ export class CountryFormComponent {
     }
 
     const v = this.form.getRawValue();
-    const fields = { name: v.name.trim(), nameEn: v.nameEn.trim(), currency: v.currency.trim() };
+    // name, currency and deliveryPricePerKm always travel together: the backend
+    // stores 0 for a missing deliveryPricePerKm.
+    const fields = {
+      name: v.name.trim(),
+      nameEn: v.nameEn.trim(),
+      currency: v.currency.trim(),
+      deliveryPricePerKm: Number(v.deliveryPricePerKm) || 0,
+      // Sent every time so the server never falls back to its default.
+      divisionType: existing?.divisionType ?? divisionTypeOf(resolveCountryMeta(v.name.trim(), v.nameEn.trim()).division),
+    };
     const request$: Observable<Country> = existing
       ? this.store.update(existing.id, fields)
       : this.store.create({ ...fields, governorateNames: this.governorates() });

@@ -82,7 +82,7 @@
       <button type="button" class="icon-btn icon-btn--outline t-bell" [class.is-on]="openMenu() === 'notes'"
         aria-label="الإشعارات" (click)="toggleMenu('notes', $event)">
         <app-icon name="bell" [size]="19" />
-        @if (unread()) { <span class="t-badge">{{ unread() }}</span> }
+        @if (unread()) { <span class="t-badge">{{ unreadLabel() }}</span> }
       </button>
 
       @if (openMenu() === 'notes') {
@@ -93,18 +93,38 @@
               <button type="button" class="btn btn-ghost btn-sm" (click)="markAllRead()">تعليم الكل كمقروء</button>
             }
           </div>
-          <ul class="t-notes__list">
-            @for (n of notes(); track n.id) {
-              <li class="t-note" [class.is-unread]="!n.read">
-                <span class="tile tile--sm tile--{{ n.tone }}"><app-icon [name]="n.icon" [size]="16" /></span>
-                <div>
-                  <strong>{{ n.title }}</strong>
-                  <p>{{ n.text }}</p>
-                  <time>{{ n.date | relTime }}</time>
-                </div>
+          <ul class="t-notes__list" [attr.aria-busy]="notifications.state() === 'loading'">
+            @if (notifications.state() === 'loading' && !notifications.items().length) {
+              @for (r of [1, 2, 3]; track r) {
+                <li class="t-note" aria-hidden="true"><span class="skel t-note__skel"></span></li>
+              }
+            } @else if (notifications.state() === 'error' && !notifications.items().length) {
+              <li class="t-notes__empty">
+                {{ notifications.error() }}
+                <button type="button" class="btn btn-soft btn-sm" (click)="notifications.refresh()">إعادة المحاولة</button>
               </li>
+            } @else {
+              @for (n of notifications.items(); track n.id) {
+                <li class="t-note" [class.is-unread]="!n.read" role="button" tabindex="0" (click)="openNote(n)" (keydown.enter)="openNote(n)">
+                  <span class="tile tile--sm tile--{{ noteMeta[n.type].tone }}"><app-icon [name]="noteMeta[n.type].icon" [size]="16" /></span>
+                  <div class="t-note__body">
+                    <strong>{{ n.title || noteMeta[n.type].label }}</strong>
+                    @if (n.body) { <p>{{ n.body }}</p> }
+                    <time>{{ n.createdAt | relTime }}@if (n.countryName && scope.isAll()) { · {{ n.countryName }} }</time>
+                  </div>
+                  <button type="button" class="t-note__del" aria-label="حذف الإشعار" (click)="removeNote(n, $event)">
+                    <app-icon name="x" [size]="13" />
+                  </button>
+                </li>
+              } @empty {
+                <li class="t-notes__empty"><app-icon name="bell" [size]="20" /> لا توجد إشعارات</li>
+              }
             }
           </ul>
+          <div class="t-notes__foot">
+            <button type="button" class="btn btn-ghost btn-sm" (click)="goTo('/notifications')">كل الإشعارات</button>
+            <button type="button" class="btn btn-soft btn-sm" (click)="goTo('/notifications?send=1')"><app-icon name="send" [size]="13" /> إرسال إشعار</button>
+          </div>
         </div>
       }
     </div>
@@ -113,7 +133,7 @@
     <div class="t-menu-wrap">
       <button type="button" class="t-user" [class.is-on]="openMenu() === 'user'" aria-label="قائمة المستخدم"
         (click)="toggleMenu('user', $event)">
-        <app-avatar [name]="currentUser()?.name ?? '?'" [size]="32" />
+        <app-avatar [name]="currentUser()?.name ?? '?'" [src]="currentUser()?.avatar || null" [size]="32" />
         <span class="t-user__txt">
           <strong>{{ currentUser()?.name }}</strong>
           <span>{{ roleLabel() }}</span>
@@ -124,18 +144,18 @@
       @if (openMenu() === 'user') {
         <div class="menu" (click)="$event.stopPropagation()">
           <div class="t-usercard">
-            <app-avatar [name]="currentUser()?.name ?? '?'" [size]="44" />
+            <app-avatar [name]="currentUser()?.name ?? '?'" [src]="currentUser()?.avatar || null" [size]="44" />
             <div>
               <strong>{{ currentUser()?.name }}</strong>
               <span>{{ currentUser()?.email }}</span>
             </div>
           </div>
           <div class="menu__sep"></div>
-          <button type="button" class="menu__item" disabled>
-            <app-icon name="user" [size]="18" /> الملف الشخصي <span class="t-soon">قريبًا</span>
+          <button type="button" class="menu__item" (click)="goTo('/account/profile')">
+            <app-icon name="user" [size]="18" /> الملف الشخصي
           </button>
-          <button type="button" class="menu__item" disabled>
-            <app-icon name="settings" [size]="18" /> الإعدادات <span class="t-soon">قريبًا</span>
+          <button type="button" class="menu__item" (click)="goTo('/account/settings')">
+            <app-icon name="settings" [size]="18" /> الإعدادات
           </button>
           <div class="menu__sep"></div>
           <button type="button" class="menu__item menu__item--danger" (click)="logout()">

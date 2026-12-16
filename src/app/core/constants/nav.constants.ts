@@ -39,6 +39,14 @@ export const NAV_SECTIONS: MenuSection[] = [
     ],
   },
   {
+    label: 'الدعم',
+    items: [
+      { id: 'notifications', label: 'الإشعارات', route: '/notifications', icon: 'bell' },
+      { id: 'complaints', label: 'الشكاوى والاقتراحات', route: '/support/complaints', icon: 'inbox' },
+      { id: 'support-info', label: 'بيانات الدعم', route: '/support/info', icon: 'phone' },
+    ],
+  },
+  {
     label: 'الإعدادات',
     items: [{ id: 'countries', label: 'الدول', route: '/countries', icon: 'globe' }],
   },

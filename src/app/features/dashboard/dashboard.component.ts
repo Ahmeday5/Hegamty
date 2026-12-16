@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/services/auth.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
@@ -10,41 +10,38 @@ import { BarChartComponent } from '../../shared/components/charts/bar-chart.comp
 import { CountUpDirective } from '../../shared/directives/count-up.directive';
 import { FORMAT_PIPES } from '../../shared/pipes/format.pipes';
 import { APP_LOCALE, formatLongDate } from '../../shared/utils/format.util';
-import { PeopleStore } from '../people/people.store';
-import { BOOKING_META, isNewAccount } from '../people/people.config';
-import { BookingStatus } from '../people/people.models';
-import { DemoBooking, DemoBookingsStore } from '../bookings/demo-bookings.store';
-import { ServicesStore } from '../services/services.store';
-import { DemoSubscriptionsStore } from '../packages/demo-subscriptions.store';
-import { Subscription } from '../packages/packages.models';
+import { foldText } from '../../shared/utils/text-normalize.util';
+import { BOOKING_STATUSES, BOOKING_STATUS_META } from '../bookings/bookings.models';
+import { BookingRefComponent } from '../bookings/components/booking-ref/booking-ref.component';
 import { CountriesStore } from '../countries/countries.store';
 import { CountryScopeService } from '../countries/country-scope.service';
 import { CountryFlagComponent } from '../countries/country-flag.component';
-import { COUNTRY_PIPES } from '../countries/country.pipes';
-import { PERIODS, Period, SERIES_COLORS, SHARE_COLORS } from './dashboard.data';
+import { countDivisions, divisionFor } from '../countries/country-registry';
+import { DashboardStore } from './dashboard.store';
+import { DashboardQuery, DailyCount } from './dashboard.models';
+import { DATE_PARAM, PERIODS, Period, SERIES_COLORS, SHARE_COLORS } from './dashboard.data';
+import { dayKeyToDate, parseDayKey, todayKey } from './reference-day';
 
-const DAY = 86400000;
-const startOfDay = (t: number) => {
-  const d = new Date(t);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-};
-const pct = (cur: number, prev: number) => (prev ? ((cur - prev) / prev) * 100 : cur ? 100 : 0);
-const inRange = <T>(list: readonly T[], at: (x: T) => string, from: number, to: number) =>
-  list.filter((x) => {
-    const t = +new Date(at(x));
-    return t >= from && t < to;
-  });
+const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+/** Same convention as the server: an empty previous window counts as +100%. */
+const pct = (cur: number, prev: number) => (prev ? Math.round(((cur - prev) / prev) * 1000) / 10 : cur ? 100 : 0);
+
+/** Trend days are UTC midnights — format them in UTC so no timezone shifts the label a day. */
+const dayLabel = new Intl.DateTimeFormat(APP_LOCALE, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const labelsOf = (days: readonly DailyCount[]) => days.map((d) => dayLabel.format(new Date(d.date)));
 
 /**
- * Operations overview, fully derived from the stores through the country
- * scope. The platform's revenue is technician package subscriptions; booking
- * prices are paid to technicians directly, so bookings are shown as volume.
+ * Operations overview from `GET /admin/dashboard`, scoped by the topbar
+ * country switcher and an optional day picked in the banner (unset by
+ * default; kept in `?date=` so a view can be shared). Bookings are shown as
+ * volume — their price is paid to the
+ * technician directly; the platform's revenue is package subscriptions.
  */
 @Component({
   selector: 'app-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DashboardStore],
   imports: [
     RouterLink,
     IconComponent,
@@ -55,191 +52,222 @@ const inRange = <T>(list: readonly T[], at: (x: T) => string, from: number, to: 
     BarChartComponent,
     CountUpDirective,
     CountryFlagComponent,
+    BookingRefComponent,
     ...FORMAT_PIPES,
-    ...COUNTRY_PIPES,
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
 export class DashboardComponent {
   private readonly auth = inject(AuthService);
-  private readonly people = inject(PeopleStore);
-  private readonly bookingsStore = inject(DemoBookingsStore);
-  private readonly servicesStore = inject(ServicesStore);
-  private readonly packages = inject(DemoSubscriptionsStore);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly countries = inject(CountriesStore);
+  protected readonly store = inject(DashboardStore);
   protected readonly scope = inject(CountryScopeService);
 
   protected readonly user = this.auth.currentUser;
-  protected readonly today = formatLongDate(new Date());
   protected readonly greeting = new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير';
   protected readonly periods = PERIODS;
   protected readonly period = signal<Period>('month');
-  protected readonly bookingMeta = BOOKING_META;
+  protected readonly statusMeta = BOOKING_STATUS_META;
 
-  private readonly bookings = computed(() => this.scope.filter(this.bookingsStore.all()));
-  private readonly customers = computed(() => this.scope.filter(this.people.list('customers')()));
-  private readonly technicians = computed(() => this.scope.filter(this.people.list('technicians')()));
-  private readonly drivers = computed(() => this.scope.filter(this.people.list('drivers')()));
-  private readonly subs = computed(() => this.scope.filter(this.packages.subscriptions()));
+  /** Optional day filter, unset by default; `null` = the server's default day. */
+  protected readonly referenceDate = signal<string | null>(parseDayKey(this.route.snapshot.queryParamMap.get(DATE_PARAM)));
 
-  private subscribed(techId: string): boolean {
-    const s = this.packages.stateOf(this.packages.latestFor(techId));
-    return s === 'active' || s === 'expiring';
+  private readonly query = computed<DashboardQuery>(() => ({
+    countryId: this.scope.isAll() ? null : this.scope.selected(),
+    referenceDate: this.referenceDate(),
+  }));
+
+  protected readonly data = this.store.snapshot;
+
+  /** Filters of the snapshot on screen — they lag the controls while the next one loads. */
+  protected readonly shownCountry = computed(() => this.countries.byId(this.store.query()?.countryId) ?? null);
+  protected readonly shownAll = computed(() => !this.store.query()?.countryId);
+
+  protected readonly dayTitle = computed(() => {
+    const day = this.store.query()?.referenceDate ?? null;
+    return formatLongDate(day ? dayKeyToDate(day) : new Date());
+  });
+  protected readonly isToday = computed(() => {
+    const day = this.store.query()?.referenceDate;
+    return !day || day === todayKey();
+  });
+
+  constructor() {
+    effect(() => {
+      const query = this.query();
+      untracked(() => this.store.load(query));
+    });
+  }
+
+  // ── Filters ──
+
+  protected setReferenceDate(value: string): void {
+    const next = parseDayKey(value);
+    if (next === this.referenceDate()) return;
+    this.referenceDate.set(next);
+    this.syncUrl();
+  }
+
+  protected clearDate(): void {
+    this.setReferenceDate('');
+  }
+
+  /** Mirrors the day in the URL (`?date=…`) so a filtered view can be shared or bookmarked. */
+  private syncUrl(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [DATE_PARAM]: this.referenceDate() },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  protected reload(): void {
+    this.store.reload();
   }
 
   // ── Hero ──
+
   protected readonly hero = computed(() => {
-    const today = startOfDay(Date.now());
-    const pending = [...this.customers(), ...this.technicians(), ...this.drivers()].filter((p) => p.status === 'inactive' && isNewAccount(p));
+    const d = this.data();
+    if (!d) return null;
+    const s = d.summary;
     return {
-      todayCount: inRange(this.bookings(), (b) => b.date, today, today + DAY).length,
-      liveNow: this.bookings().filter((b) => b.status === 'in_progress').length,
-      pendingJoins: pending.length,
-      subscribedTechs: this.technicians().filter((t) => t.status === 'active' && this.subscribed(t.id)).length,
-      techCount: this.technicians().length,
+      todayBookings: s.todayBookings,
+      todayConfirmed: s.todayConfirmedBookings,
+      subscribed: s.subscribedSpecialists,
+      approved: s.approvedSpecialists,
+      subscribedShare: s.approvedSpecialists ? Math.round((s.subscribedSpecialists / s.approvedSpecialists) * 100) : 0,
+      activeDrivers: d.drivers.activeDrivers,
     };
   });
 
-  // ── KPIs (last 30 days vs the 30 before, 10-week sparklines) ──
+  // ── KPIs ──
+
   protected readonly kpis = computed(() => {
-    const now = Date.now();
-    const cur = [now - 30 * DAY, now] as const;
-    const prev = [now - 60 * DAY, now - 30 * DAY] as const;
-    const weeks = Array.from({ length: 10 }, (_, i) => [now - (10 - i) * 7 * DAY, now - (9 - i) * 7 * DAY] as const);
-    const all = this.bookings();
-    const subs = this.subs();
-    const subsIn = (from: number, to: number) => inRange(subs, (s: Subscription) => s.startedAt, from, to);
-    const subValue = (list: Subscription[]) => (this.scope.isAll() ? list.length : list.reduce((a, s) => a + s.price, 0));
-    const bk = (from: number, to: number) => inRange(all, (b: DemoBooking) => b.date, from, to);
-    const rated = (list: DemoBooking[]) => {
-      const r = list.filter((b) => b.rating);
-      return r.length ? r.reduce((a, b) => a + (b.rating ?? 0), 0) / r.length : 0;
-    };
-    const joinedIn = (from: number, to: number) => inRange(this.customers(), (c) => c.joinedAt, from, to).length;
-
-    const subCur = subValue(subsIn(...cur));
-    const bkCur = bk(...cur).length;
-    const rtCur = rated(bk(now - 90 * DAY, now));
-    return {
-      packages: { value: subCur, trend: pct(subCur, subValue(subsIn(...prev))), spark: weeks.map((w) => subValue(subsIn(...w))) },
-      bookings: { value: bkCur, trend: pct(bkCur, bk(...prev).length), spark: weeks.map((w) => bk(...w).length) },
-      customers: { value: this.customers().length, trend: pct(joinedIn(...cur), joinedIn(...prev)), spark: weeks.map((w) => joinedIn(...w)) },
-      rating: { value: rtCur, trend: pct(rtCur, rated(bk(now - 180 * DAY, now - 90 * DAY))), spark: weeks.map((w) => rated(bk(...w)) || rtCur) },
-    };
+    const d = this.data();
+    if (!d) return null;
+    return { ...d.summary, bookingsSpark: d.bookingTrend.current.map((x) => x.count) };
   });
 
-  // ── Bookings volume chart ──
-  protected readonly volume = computed(() => {
-    const all = this.bookings();
-    const now = Date.now();
-    const period = this.period();
-    const count = (from: number, to: number) => inRange(all, (b) => b.date, from, to).length;
+  // ── Bookings volume ──
 
-    if (period === 'year') {
-      const fmt = new Intl.DateTimeFormat(APP_LOCALE, { month: 'short' });
-      const base = new Date();
-      const months = Array.from({ length: 12 }, (_, i) => new Date(base.getFullYear(), base.getMonth() - 11 + i, 1));
-      const values = months.map((m) => count(m.getTime(), new Date(m.getFullYear(), m.getMonth() + 1, 1).getTime()));
-      const half = (a: number, b: number) => values.slice(a, b).reduce((x, y) => x + y, 0);
+  protected readonly volume = computed(() => {
+    const trend = this.data()?.bookingTrend;
+    if (!trend) return null;
+
+    if (this.period() === 'week') {
+      // Both weeks come from the 30-day series: its last 7 days vs the 7 before.
+      const current = trend.current.slice(-7);
+      const previous = trend.current.slice(-14, -7);
+      const values = current.map((x) => x.count);
+      const prevValues = previous.map((x) => x.count);
       return {
-        labels: months.map((m) => fmt.format(m)),
-        series: [{ name: 'آخر 12 شهرًا', color: SERIES_COLORS.current, values }] as ChartSeries[],
-        total: half(0, 12),
-        delta: pct(half(6, 12), half(0, 6)),
-        compareLabel: 'آخر 6 أشهر مقارنة بالـ 6 التي قبلها',
+        labels: labelsOf(current),
+        series: [
+          { name: 'آخر 7 أيام', color: SERIES_COLORS.current, values },
+          { name: 'الأسبوع السابق', color: SERIES_COLORS.previous, values: prevValues },
+        ] as ChartSeries[],
+        total: sum(values),
+        delta: pct(sum(values), sum(prevValues)),
       };
     }
 
-    const days = period === 'week' ? 7 : 30;
-    const today = startOfDay(now);
-    const dayFmt = new Intl.DateTimeFormat(APP_LOCALE, period === 'week' ? { weekday: 'short' } : { day: 'numeric' });
-    const bucket = (offset: number) =>
-      Array.from({ length: days }, (_, i) => {
-        const from = today - (days - 1 - i + offset) * DAY;
-        return count(from, from + DAY);
-      });
-    const current = bucket(0);
-    const previous = bucket(days);
-    const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
     return {
-      labels: Array.from({ length: days }, (_, i) => dayFmt.format(new Date(today - (days - 1 - i) * DAY))),
+      labels: labelsOf(trend.current),
       series: [
-        { name: period === 'week' ? 'آخر 7 أيام' : 'آخر 30 يومًا', color: SERIES_COLORS.current, values: current },
-        { name: 'الفترة السابقة', color: SERIES_COLORS.previous, values: previous },
+        { name: 'آخر 30 يومًا', color: SERIES_COLORS.current, values: trend.current.map((x) => x.count) },
+        { name: 'الـ 30 يومًا السابقة', color: SERIES_COLORS.previous, values: trend.previous.map((x) => x.count) },
       ] as ChartSeries[],
-      total: sum(current),
-      delta: pct(sum(current), sum(previous)),
-      compareLabel: 'مقارنة بالفترة السابقة',
+      total: trend.total,
+      delta: trend.trend,
     };
   });
 
-  protected readonly bookingStatus = computed<DonutSegment[]>(() => {
-    const recent = inRange(this.bookings(), (b) => b.date, Date.now() - 30 * DAY, Date.now() + DAY);
-    return (Object.keys(BOOKING_META) as BookingStatus[]).map((s) => ({
-      label: BOOKING_META[s].label,
-      value: recent.filter((b) => b.status === s).length,
-      color: BOOKING_META[s].color,
+  protected readonly statusTotal = computed(() => this.data()?.bookingStatus.total ?? 0);
+  protected readonly drivers = computed(() => this.data()?.drivers ?? { activeDrivers: 0, sessions30Days: 0 });
+
+  protected readonly statusSegments = computed<DonutSegment[]>(() => {
+    const breakdown = this.data()?.bookingStatus;
+    if (!breakdown) return [];
+    return BOOKING_STATUSES.map((s) => ({
+      label: BOOKING_STATUS_META[s].plural,
+      value: breakdown[s],
+      color: BOOKING_STATUS_META[s].color,
     }));
   });
 
-  protected readonly cities = computed(() => {
-    const map = new Map<string, number>();
-    for (const b of this.bookings()) map.set(b.city, (map.get(b.city) ?? 0) + 1);
-    const top = [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7);
-    return { labels: top.map(([k]) => k), values: top.map(([, v]) => v) };
+  // ── Countries ──
+
+  protected readonly countryRows = computed(() => {
+    const rows = this.data()?.countries ?? [];
+    const max = Math.max(1, ...rows.map((r) => r.bookings));
+    return [...rows]
+      .sort((a, b) => b.bookings - a.bookings || b.clients - a.clients || b.specialists - a.specialists)
+      .map((r) => ({
+        ...r,
+        known: !!this.countries.byId(r.countryId),
+        divisions: countDivisions(r.governorates, divisionFor(r.countryName)),
+        share: Math.round((r.bookings / max) * 100),
+      }));
   });
 
-  protected readonly topTechs = computed(() => {
-    const done = new Map<string, number>();
-    for (const b of this.bookings()) if (b.status === 'completed') done.set(b.technicianId, (done.get(b.technicianId) ?? 0) + 1);
-    const list = this.technicians()
-      .filter((t) => t.status === 'active')
-      .map((t) => ({ ...t, sessions: done.get(t.id) ?? 0 }))
-      .sort((a, b) => b.sessions - a.sessions || b.rating - a.rating)
-      .slice(0, 5);
-    const max = Math.max(1, ...list.map((t) => t.sessions));
-    return list.map((t) => ({ ...t, pct: Math.round((t.sessions / max) * 100) }));
+  /** Narrows the whole app (topbar switcher) to that country. */
+  protected openCountry(countryId: string): void {
+    if (this.countries.byId(countryId)) this.scope.select(countryId);
+  }
+
+  // ── Governorates ──
+
+  /** Arabic names from the countries catalog, by id and by English name (the API serves English). */
+  private readonly governorateNames = computed(() => {
+    const byId = new Map<string, string>();
+    const byNameEn = new Map<string, string>();
+    for (const c of this.countries.all()) {
+      for (const g of c.governorates) {
+        byId.set(g.id, g.name);
+        if (g.nameEn) byNameEn.set(foldText(g.nameEn), g.name);
+      }
+    }
+    return { byId, byNameEn };
+  });
+
+  private arabicGovernorate(name: string, id?: string): string {
+    const names = this.governorateNames();
+    return (id && names.byId.get(id)) || names.byNameEn.get(foldText(name)) || name;
+  }
+
+  protected readonly governorates = computed(() => {
+    const rows = [...(this.data()?.bookingsByGovernorate ?? [])].sort((a, b) => b.bookings - a.bookings).slice(0, 8);
+    return {
+      labels: rows.map((r) => this.arabicGovernorate(r.governorateName, r.governorateId)),
+      values: rows.map((r) => r.bookings),
+    };
+  });
+
+  // ── Specialists & services ──
+
+  protected readonly topSpecialists = computed(() => {
+    const list = this.data()?.topSpecialists ?? [];
+    const max = Math.max(1, ...list.map((t) => t.completedSessions));
+    return list.slice(0, 5).map((t) => ({ ...t, pct: Math.round((t.completedSessions / max) * 100) }));
   });
 
   protected readonly services = computed(() => {
-    const map = new Map<string, number>();
-    for (const b of this.bookings()) map.set(b.serviceName, (map.get(b.serviceName) ?? 0) + 1);
-    const total = this.bookings().length || 1;
-    return [...map.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([label, count], i) => ({ label, value: Math.round((count / total) * 100), color: SHARE_COLORS[i] }));
-  });
-  protected readonly topShare = computed(() => Math.max(1, ...this.services().map((s) => s.value)));
-
-  protected readonly mini = computed(() => ({
-    activeDrivers: this.drivers().filter((d) => d.status === 'active').length,
-    withDriver: inRange(this.bookings(), (b) => b.date, Date.now() - 30 * DAY, Date.now()).filter((b) => b.driverId).length,
-  }));
-
-  protected readonly byCountry = computed(() => {
-    const now = Date.now();
-    const recent = inRange(this.bookingsStore.all(), (b) => b.date, now - 30 * DAY, now);
-    const rows = this.countries.all().map((c) => {
-      const techs = this.people.list('technicians')().filter((p) => p.countryId === c.id);
-      return {
-        country: c,
-        bookings: recent.filter((b) => b.countryId === c.id).length,
-        customers: this.people.list('customers')().filter((p) => p.countryId === c.id).length,
-        technicians: techs.length,
-        subscribed: techs.filter((t) => this.subscribed(t.id)).length,
-        services: this.servicesStore.all().filter((s) => s.countryId === c.id && s.active).length,
-      };
-    });
-    const max = Math.max(1, ...rows.map((r) => r.bookings));
-    return rows.sort((a, b) => b.bookings - a.bookings).map((r) => ({ ...r, share: Math.round((r.bookings / max) * 100) }));
+    const list = (this.data()?.topServices ?? []).slice(0, SHARE_COLORS.length);
+    const top = Math.max(1, ...list.map((s) => s.percentage));
+    return list.map((s, i) => ({ ...s, color: SHARE_COLORS[i], width: (s.percentage / top) * 100 }));
   });
 
-  protected readonly recent = computed(() => {
-    const now = Date.now();
-    return [...this.bookings()]
-      .sort((a, b) => Math.abs(+new Date(a.date) - now) - Math.abs(+new Date(b.date) - now))
-      .slice(0, 7);
-  });
+  // ── Recent bookings ──
+
+  protected readonly recent = computed(() =>
+    (this.data()?.recentBookings ?? []).map((b) => ({
+      ...b,
+      governorate: b.clientGovernorateName ? this.arabicGovernorate(b.clientGovernorateName) : '',
+    })),
+  );
 }

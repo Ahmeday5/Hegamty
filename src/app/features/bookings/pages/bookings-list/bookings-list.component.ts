@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
@@ -85,8 +85,16 @@ export class BookingsListComponent {
     };
   });
 
+  /** `?booking=` (e.g. from a notification) opens that booking on arrival. */
+  readonly booking = input<string>();
+
   constructor() {
     this.store.expire();
+
+    effect(() => {
+      const id = this.booking();
+      if (id && /^\d+$/.test(id)) untracked(() => this.sheet.openById(id));
+    });
 
     effect(
       () => {

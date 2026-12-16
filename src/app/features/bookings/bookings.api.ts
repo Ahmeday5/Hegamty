@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, map, of, throwError } from 'rxjs';
+import { ApiError } from '../../core/models/api-response.model';
+import { resolveAssetUrl } from '../../core/utils/asset-url.util';
 import { ApiService } from '../../core/services/api.service';
 import { withInlineHandling } from '../../core/http/http-context.tokens';
 import { asPaged, fetchAllPages } from '../../core/utils/api-list.util';
@@ -7,7 +9,8 @@ import { parseApiDate } from '../../core/utils/api-date.util';
 import { Page, PageRequest, toPageMeta } from '../../core/models/page.model';
 import { PartiesDto, toParties } from '../accounts/account-wire';
 import { PlaceResolver } from '../accounts/place-resolver.service';
-import { Booking, BookingItem, BookingQuery, BookingStats, BookingStatus, bookingDuration } from './bookings.models';
+import { ClientAddressDto, toAddress } from '../clients/clients.api';
+import { Booking, BookingDriver, BookingItem, BookingQuery, BookingStats, BookingStatus, ServiceLocation, bookingDuration } from './bookings.models';
 
 // ─────────── wire format ───────────
 
@@ -21,13 +24,42 @@ interface BookingItemDto {
 
 interface BookingDto extends PartiesDto {
   id: number;
+  /** `null` for sessions at the technician's place. */
   addressId: number | null;
+  /** Only on some endpoints (booking details); `null` for sessions at the technician's place. */
+  address?: ClientAddressDto | null;
+  /** `AtClient` | `AtSpecialist`. */
+  serviceLocation?: string | null;
+  servicePrice?: number | null;
+  transportFee?: number | null;
+  distanceKm?: number | null;
+  /** Driver's fare — not included in `totalPrice`. */
+  driverDeliveryFee?: number | null;
   bookingDate: string | null;
+  endsAt?: string | null;
+  timeZone?: string | null;
+  hasDriver?: boolean;
+  driver?: BookingDriverDto | null;
+  cancelledBy?: string | null;
+  cancellationReason?: string | null;
   status: string | null;
   totalPrice: number | null;
   paymentMethod: string | null;
   notes: string | null;
   items: BookingItemDto[] | null;
+}
+
+interface BookingDriverDto {
+  id: number;
+  name: string | null;
+  phone: string | null;
+  photoUrl: string | null;
+  vehicleModel: string | null;
+  vehicleColor: string | null;
+  plateNumber: string | null;
+  tripStatus: string | null;
+  distanceKm: number | null;
+  fare: number | null;
 }
 
 interface BookingStatsDto {
@@ -50,6 +82,28 @@ const STATUS_FROM_WIRE: Record<string, BookingStatus> = {
   cancelled: 'cancelled',
   canceled: 'cancelled',
 };
+
+/** Case-insensitive; unknown values read as `pending`. Shared with other endpoints that embed bookings. */
+export function bookingStatusFromWire(raw: string | null | undefined): BookingStatus {
+  return STATUS_FROM_WIRE[raw?.trim().toLowerCase() ?? ''] ?? 'pending';
+}
+
+const LOCATION_FROM_WIRE: Record<string, ServiceLocation> = {
+  atclient: 'atClient',
+  atspecialist: 'atSpecialist',
+};
+
+/** Case-insensitive; unknown / missing values read as `null`. */
+export function serviceLocationFromWire(raw: string | null | undefined): ServiceLocation | null {
+  return LOCATION_FROM_WIRE[raw?.trim().toLowerCase() ?? ''] ?? null;
+}
+
+/** A finite number, or `null` for null / undefined / garbage. */
+function optNum(v: number | null | undefined): number | null {
+  if (v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
 
 // ─────────── mapping ───────────
 
@@ -110,14 +164,13 @@ export class BookingsApi {
   }
 
   /**
-   * One booking by id. There's no single-booking endpoint, so the booking is
-   * looked up among its parties' bookings — pass both ids to keep that list short.
-   * Emits `null` when it isn't there (deleted, or the hint was wrong).
+   * One booking by id (`/admin/bookings/{id}` — the details shape, which also
+   * embeds the address). Emits `null` when it doesn't exist (404).
    */
-  find(id: string, parties: { clientId: string | null; specialistId: string | null }): Observable<Booking | null> {
-    const none = { countryId: null, governorateId: null };
-    return this.listAll({ ...parties, clientLocation: none, specialistLocation: none }).pipe(
-      map((list) => list.find((b) => b.id === id) ?? null),
+  find(id: string): Observable<Booking | null> {
+    return this.api.get<BookingDto>(`${ENDPOINT}/${id}`, { context: withInlineHandling() }).pipe(
+      map((dto) => (dto ? this.toBooking(dto) : null)),
+      catchError((err: ApiError) => (err?.status === 404 ? of(null) : throwError(() => err))),
     );
   }
 
@@ -152,19 +205,50 @@ export class BookingsApi {
     );
   }
 
+  private toDriver(d: BookingDriverDto): BookingDriver {
+    return {
+      id: String(d.id),
+      name: d.name?.trim() || '—',
+      phone: d.phone?.trim() ?? '',
+      photoUrl: resolveAssetUrl(d.photoUrl),
+      vehicle: [d.vehicleModel?.trim(), d.vehicleColor?.trim()].filter(Boolean).join(' · '),
+      plate: d.plateNumber?.trim() ?? '',
+      tripStatus: d.tripStatus?.trim() ?? '',
+      distanceKm: optNum(d.distanceKm),
+      fare: optNum(d.fare),
+    };
+  }
+
   private toBooking(dto: BookingDto): Booking {
     const method = dto.paymentMethod?.trim() ?? '';
     const items = (dto.items ?? []).map(toItem);
-    const total = dto.totalPrice === null || dto.totalPrice === undefined ? NaN : Number(dto.totalPrice);
+    const itemsSum = items.reduce((sum, i) => sum + i.price, 0);
+    const servicePrice = optNum(dto.servicePrice) ?? itemsSum;
+    const transportFee = Math.max(0, optNum(dto.transportFee) ?? 0);
+    const total = optNum(dto.totalPrice);
+    const atSpecialist = serviceLocationFromWire(dto.serviceLocation) === 'atSpecialist';
     return {
       id: String(dto.id),
       ...toParties(dto, this.places),
-      addressId: dto.addressId && dto.addressId > 0 ? String(dto.addressId) : null,
+      serviceLocation: serviceLocationFromWire(dto.serviceLocation),
+      // Sessions at the technician's place have no client address (both fields come back null).
+      addressId: !atSpecialist && dto.addressId && dto.addressId > 0 ? String(dto.addressId) : null,
+      address: !atSpecialist && dto.address ? toAddress(dto.address) : null,
       date: parseApiDate(dto.bookingDate),
-      status: STATUS_FROM_WIRE[dto.status?.trim().toLowerCase() ?? ''] ?? 'pending',
+      endsAt: parseApiDate(dto.endsAt),
+      timeZone: dto.timeZone?.trim() || null,
+      driver: dto.driver && dto.driver.id > 0 ? this.toDriver(dto.driver) : null,
+      cancelledBy: dto.cancelledBy?.trim() ?? '',
+      cancellationReason: dto.cancellationReason?.trim() ?? '',
+      status: bookingStatusFromWire(dto.status),
       items,
       duration: bookingDuration(items),
-      totalPrice: Number.isFinite(total) ? total : items.reduce((sum, i) => sum + i.price, 0),
+      servicePrice,
+      transportFee,
+      distanceKm: optNum(dto.distanceKm),
+      // The driver's fare is never added to the total.
+      totalPrice: total ?? servicePrice + transportFee,
+      driverFee: optNum(dto.driverDeliveryFee),
       paymentMethod: method.toLowerCase() === 'cash' ? 'cash' : 'other',
       paymentLabel: method,
       notes: dto.notes?.trim() ?? '',

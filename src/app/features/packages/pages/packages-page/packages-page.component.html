@@ -81,7 +81,10 @@
                   <strong>{{ r.meta.months }}</strong><span>{{ r.meta.unit }}</span>
                 </div>
                 <div class="pkg__title">
-                  <span class="pkg__period">اشتراك {{ r.meta.label }}</span>
+                  <span class="pkg__period">
+                    اشتراك {{ r.meta.label }}
+                    <span class="chip chip--xs {{ typeMeta[r.pkg.type].chip }}">{{ typeMeta[r.pkg.type].label }}</span>
+                  </span>
                   <h3>{{ r.pkg.name }}</h3>
                 </div>
                 <button type="button" class="switch" role="switch" [class.is-on]="r.pkg.active" [attr.aria-checked]="r.pkg.active"

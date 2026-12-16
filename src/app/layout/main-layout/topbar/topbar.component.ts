@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   computed,
@@ -20,24 +21,14 @@ import { CountriesStore } from '../../../features/countries/countries.store';
 import { ALL_COUNTRIES, CountryScopeService } from '../../../features/countries/country-scope.service';
 import { CountryFlagComponent } from '../../../features/countries/country-flag.component';
 import { ToastService } from '../../../core/services/toast.service';
+import { AdminNotificationsStore } from '../../../features/notifications/admin-notifications.store';
+import { AdminNotification, NOTIFICATION_TYPE_META, entityLink } from '../../../features/notifications/notifications.models';
 
 const ROLE_LABELS: Record<string, string> = {
   Admin: 'مدير النظام',
   Manager: 'مدير',
   Staff: 'موظف',
 };
-
-interface SystemNote {
-  id: number;
-  icon: IconName;
-  tone: string;
-  title: string;
-  text: string;
-  date: string;
-  read: boolean;
-}
-
-const MIN = 60000;
 
 /** Lists searched on the server — the query is handed to the page as `?q=`. */
 const LIVE_SEARCHES = [
@@ -86,18 +77,39 @@ export class TopbarComponent {
 
   // ── Menus ──
   protected readonly openMenu = signal<'country' | 'notes' | 'user' | null>(null);
-  protected readonly notes = signal<SystemNote[]>([
-    { id: 1, icon: 'calendar', tone: 'green', title: 'حجز جديد', text: 'قام أحمد الغامدي بحجز جلسة حجامة رطبة', date: new Date(Date.now() - 4 * MIN).toISOString(), read: false },
-    { id: 2, icon: 'user-plus', tone: 'blue', title: 'فني جديد بانتظار المراجعة', text: 'طلب انضمام من سارة القحطاني', date: new Date(Date.now() - 38 * MIN).toISOString(), read: false },
-    { id: 3, icon: 'wallet', tone: 'purple', title: 'اشتراك جديد', text: 'اشترك الفني خالد العتيبي في الباقة الربع سنوية', date: new Date(Date.now() - 95 * MIN).toISOString(), read: false },
-    { id: 4, icon: 'star', tone: 'amber', title: 'تقييم جديد ★★★★★', text: 'حصل الفني فهد الشهري على تقييم ممتاز', date: new Date(Date.now() - 5 * 60 * MIN).toISOString(), read: true },
-    { id: 5, icon: 'ban', tone: 'red', title: 'إلغاء حجز', text: 'ألغت نورة الحربي موعدها المجدول غدًا', date: new Date(Date.now() - 26 * 60 * MIN).toISOString(), read: true },
-  ]);
-  protected readonly unread = computed(() => this.notes().filter((n) => !n.read).length);
+  protected readonly notifications = inject(AdminNotificationsStore);
+  protected readonly noteMeta = NOTIFICATION_TYPE_META;
+  protected readonly unread = this.notifications.unread;
+  /** "99+" past two digits. */
+  protected readonly unreadLabel = computed(() => (this.unread() > 99 ? '99+' : String(this.unread())));
+
+  constructor() {
+    this.notifications.start(inject(DestroyRef));
+  }
 
   protected toggleMenu(menu: 'country' | 'notes' | 'user', event: Event): void {
     event.stopPropagation();
     this.openMenu.update((m) => (m === menu ? null : menu));
+    if (menu === 'notes' && this.openMenu() === 'notes') this.notifications.refresh();
+  }
+
+  /** Marks it read and opens what it points at (if anything). */
+  protected openNote(n: AdminNotification): void {
+    this.notifications.markRead(n);
+    const link = entityLink(n.entityType, n.entityId);
+    if (!link) return;
+    this.openMenu.set(null);
+    void this.router.navigate(link.path, { queryParams: link.query });
+  }
+
+  protected removeNote(n: AdminNotification, event: Event): void {
+    event.stopPropagation();
+    this.notifications.remove(n);
+  }
+
+  protected goTo(path: string): void {
+    this.openMenu.set(null);
+    void this.router.navigateByUrl(path);
   }
 
   protected selectCountry(id: string): void {
@@ -108,7 +120,7 @@ export class TopbarComponent {
   }
 
   protected markAllRead(): void {
-    this.notes.update((list) => list.map((n) => ({ ...n, read: true })));
+    this.notifications.markAllRead();
   }
 
   protected onSearchInput(value: string): void {

@@ -56,6 +56,8 @@ interface SpecialistDto {
   nationalIdWithPersonUrl: string | null;
   profileImageUrl: string | null;
   createdAt: string | null;
+  isDeleted?: boolean | null;
+  deletedAt?: string | null;
   updatedAt: string | null;
 }
 
@@ -125,6 +127,8 @@ function toSpecialist(dto: SpecialistDto): Specialist {
       idWithPerson: resolveAssetUrl(dto.nationalIdWithPersonUrl),
     },
     createdAt: parseApiDate(dto.createdAt),
+    deleted: !!dto.isDeleted,
+    deletedAt: parseApiDate(dto.deletedAt),
     updatedAt: parseApiDate(dto.updatedAt),
   };
 }

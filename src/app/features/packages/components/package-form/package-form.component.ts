@@ -21,7 +21,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/api-response.model';
 import { apiErrorToMessage } from '../../../../core/utils/api-error.util';
 import { CountriesStore } from '../../../countries/countries.store';
-import { PACKAGE_PERIODS, PERIOD_META, PackageDraft, PeriodMeta, QUARTERS, TechPackage, durationMeta, periodOf } from '../../packages.models';
+import { PACKAGE_PERIODS, PACKAGE_TYPES, PACKAGE_TYPE_META, PERIOD_META, PackageDraft, PackageType, PeriodMeta, QUARTERS, TechPackage, durationMeta, periodOf } from '../../packages.models';
 import { PackagesStore } from '../../packages.store';
 
 const NAME_MAX = 80;
@@ -63,6 +63,8 @@ export class PackageFormComponent {
   protected readonly featureMax = FEATURE_MAX;
   protected readonly featuresMax = FEATURES_MAX;
   protected readonly quarters = QUARTERS;
+  protected readonly types = PACKAGE_TYPES;
+  protected readonly typeMeta = PACKAGE_TYPE_META;
   protected readonly countries = this.countriesStore.all;
 
   protected readonly saving = signal(false);
@@ -73,6 +75,7 @@ export class PackageFormComponent {
 
   protected readonly form = this.fb.nonNullable.group({
     countryId: ['', Validators.required],
+    type: this.fb.nonNullable.control<PackageType>('standard', Validators.required),
     name: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(NAME_MAX)]],
     durationDays: [PERIOD_META.quarterly.days, [Validators.required, Validators.min(1)]],
     price: [0, [Validators.required, Validators.min(1), Validators.max(PRICE_MAX)]],
@@ -82,6 +85,9 @@ export class PackageFormComponent {
   });
 
   protected readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+
+  /** Minimum price for the chosen type: a trial package may be free. */
+  protected readonly minPrice = computed(() => (this.value().type === 'trial' ? 0 : 1));
 
   protected readonly currency = computed(() => this.countriesStore.currency(this.value().countryId ?? '') || '—');
   protected readonly durationDays = computed(() => this.value().durationDays ?? PERIOD_META.quarterly.days);
@@ -113,8 +119,10 @@ export class PackageFormComponent {
           this.serverError.set(null);
           this.featureDraft.set('');
           this.features.set(p ? [...p.features] : [...DEFAULT_FEATURES]);
+          this.setType(p?.type ?? 'standard');
           this.form.reset({
             countryId: p?.countryId ?? scoped ?? '',
+            type: p?.type ?? 'standard',
             name: p?.name ?? '',
             durationDays: p?.durationDays ?? PERIOD_META.quarterly.days,
             price: p?.price ?? 0,
@@ -126,6 +134,13 @@ export class PackageFormComponent {
       },
       { allowSignalWrites: true },
     );
+  }
+
+  protected setType(type: PackageType): void {
+    const price = this.form.controls.price;
+    this.form.controls.type.setValue(type);
+    price.setValidators([Validators.required, Validators.min(type === 'trial' ? 0 : 1), Validators.max(PRICE_MAX)]);
+    price.updateValueAndValidity();
   }
 
   protected setDuration(days: number): void {
@@ -169,6 +184,7 @@ export class PackageFormComponent {
     const v = this.form.getRawValue();
     const draft: PackageDraft = {
       countryId: v.countryId,
+      type: v.type,
       name: v.name.trim(),
       durationDays: v.durationDays,
       price: Number(v.price),

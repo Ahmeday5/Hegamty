@@ -4,8 +4,14 @@
       <!-- ── Summary ── -->
       <div class="bd-summary">
         <span class="chip chip--dot {{ statusMeta[b.status].chip }}">{{ statusMeta[b.status].label }}</span>
+        @if (b.serviceLocation; as loc) {
+          <span class="chip {{ locationMeta[loc].chip }}"><app-icon [name]="locationMeta[loc].icon" [size]="12" /> {{ locationMeta[loc].label }}</span>
+        }
         <span class="bd-summary__item"><app-icon name="calendar" [size]="14" /> {{ b.date | arDate }}</span>
-        <span class="bd-summary__item"><app-icon name="clock" [size]="14" /> الوقت <app-dev-badge size="sm" /></span>
+        <span class="bd-summary__item" [attr.title]="b.timeZone ? 'بتوقيت ' + b.timeZone : null">
+          <app-icon name="clock" [size]="14" /> {{ b.date | bookingTime: b.timeZone }}
+          @if (b.endsAt) { – {{ b.endsAt | bookingTime: b.timeZone }} }
+        </span>
         @if (b.items.length) {
           <span class="bd-summary__item"><app-icon name="timer" [size]="14" /> {{ b.duration | bookingDuration }}</span>
         }
@@ -37,11 +43,33 @@
             <span>المدة الإجمالية</span>
             <strong>{{ b.duration | bookingDuration }}</strong>
           </div>
-          <div class="bd-total__cell bd-total__cell--end">
-            <span>الإجمالي</span>
-            <strong class="num">{{ b.totalPrice | cmoney: currencyOf() }}</strong>
-          </div>
         </div>
+
+        <!-- Price breakdown: services + transport = total. The driver's fare is NOT part of the total. -->
+        <dl class="bd-price">
+          <div class="bd-price__row">
+            <dt>سعر الخدمات</dt>
+            <dd class="num">{{ b.servicePrice | cmoney: currencyOf() }}</dd>
+          </div>
+          <div class="bd-price__row">
+            <dt>
+              رسوم الانتقال
+              @if (b.distanceKm !== null) { <small>({{ b.distanceKm | num: 1 }} كم)</small> }
+            </dt>
+            <dd class="num">{{ b.transportFee | cmoney: currencyOf() }}</dd>
+          </div>
+          <div class="bd-price__row bd-price__row--total">
+            <dt>الإجمالي</dt>
+            <dd class="num">{{ b.totalPrice | cmoney: currencyOf() }}</dd>
+          </div>
+          @if (b.driverFee !== null) {
+            <div class="bd-price__row bd-price__row--aside">
+              <dt><app-icon name="car" [size]="13" /> أجرة السائق <small>(لا تُضاف إلى الإجمالي)</small></dt>
+              <dd class="num">{{ b.driverFee | cmoney: currencyOf() }}</dd>
+            </div>
+          }
+        </dl>
+        <p class="bd-hint"><app-icon name="map-pin" [size]="13" /> رسوم الانتقال مثبّتة على الحجز وقت إنشائه، ولا تتغيّر بتعديل سعر الكيلو للدولة لاحقًا.</p>
         <p class="bd-hint"><app-icon name="alert" [size]="13" /> يُدفع المبلغ للفني مباشرة خارج المنصة.</p>
         @if (b.duration.openItems) {
           <p class="bd-hint">
@@ -50,6 +78,16 @@
           </p>
         }
       </section>
+
+      @if (b.status === 'cancelled' && (b.cancelledBy || b.cancellationReason)) {
+        <div class="bd-note bd-note--red">
+          <app-icon name="ban" [size]="16" />
+          <div>
+            <strong>أُلغي الحجز @if (b.cancelledBy) { بواسطة {{ cancelledByLabel(b.cancelledBy) }} }</strong>
+            @if (b.cancellationReason) { <p>{{ b.cancellationReason }}</p> }
+          </div>
+        </div>
+      }
 
       @if (b.notes) {
         <div class="bd-note">
@@ -80,19 +118,46 @@
             </div>
             <app-icon class="party__go" name="chevron-left" [size]="17" />
           </a>
-          <div class="party party--soon">
-            <span class="tile tile--sm tile--slate"><app-icon name="car" [size]="16" /></span>
-            <div><small>السائق</small><strong>بيانات السائق</strong></div>
-            <app-dev-badge size="sm" />
-          </div>
+          @if (b.driver; as d) {
+            <a class="party" [routerLink]="['/drivers', d.id]" (click)="closed.emit()">
+              <app-avatar [name]="d.name" [src]="d.photoUrl" [size]="38" />
+              <div>
+                <small>السائق · {{ tripLabel(d.tripStatus) }}</small>
+                <strong>{{ d.name }}</strong>
+                <span class="party__sub">
+                  @if (d.vehicle) { {{ d.vehicle }} }
+                  @if (d.plate) { · <bdi>{{ d.plate }}</bdi> }
+                  @if (d.distanceKm !== null) { · {{ d.distanceKm | num: 1 }} كم }
+                </span>
+              </div>
+              <app-icon class="party__go" name="chevron-left" [size]="17" />
+            </a>
+          } @else {
+            <div class="party party--soon">
+              <span class="tile tile--sm tile--slate"><app-icon name="car" [size]="16" /></span>
+              <div><small>السائق</small><strong>{{ b.serviceLocation === 'atSpecialist' ? 'لا يحتاج سائق' : 'لم يُعيَّن سائق' }}</strong></div>
+            </div>
+          }
         </div>
       </section>
 
       <!-- ── Address ── -->
       <section class="bd-section">
-        <h3 class="bd-section__title">عنوان الجلسة (منزل العميل)</h3>
-        @if (!b.addressId) {
-          <p class="bd-muted">لم يُحدَّد عنوان لهذا الحجز.</p>
+        <h3 class="bd-section__title">مكان الجلسة</h3>
+        @if (b.serviceLocation === 'atSpecialist') {
+          <div class="bd-addr">
+            <span class="tile tile--purple"><app-icon name="map-pin" [size]="17" /></span>
+            <div class="bd-addr__txt">
+              <strong>عند الأخصائي</strong>
+              <span class="bd-muted">تتم الجلسة في مكان الأخصائي — لا يوجد عنوان للعميل في هذا الحجز.</span>
+            </div>
+          </div>
+        } @else if (b.address || !b.addressId) {
+          @if (address(); as a) {
+            <ng-container *ngTemplateOutlet="addrTpl; context: { $implicit: a }" />
+          } @else {
+            <p class="bd-muted">لم يُحدَّد عنوان لهذا الحجز.</p>
+          }
         } @else {
           @switch (addresses.state()) {
             @case ('loading') { <span class="skel bd-addr-skel"></span> }
@@ -104,20 +169,7 @@
             }
             @default {
               @if (address(); as a) {
-                <div class="bd-addr">
-                  <span class="tile tile--brand"><app-icon name="map-pin" [size]="17" /></span>
-                  <div class="bd-addr__txt">
-                    <strong>{{ a.label || 'عنوان بدون اسم' }}</strong>
-                    <span>{{ a.text || '—' }}</span>
-                    @if (a.notes) { <span class="bd-muted">{{ a.notes }}</span> }
-                    @if (a.phone) { <span><app-icon name="phone" [size]="12" /> <bdi>{{ a.phone }}</bdi></span> }
-                  </div>
-                  @if (a.position; as p) {
-                    <a class="btn btn-soft btn-sm" [href]="mapsUrl(p)" target="_blank" rel="noopener noreferrer" [attr.data-tip]="formatGeoPoint(p)">
-                      <app-icon name="arrow-up-right" [size]="13" /> الخريطة
-                    </a>
-                  }
-                </div>
+                <ng-container *ngTemplateOutlet="addrTpl; context: { $implicit: a }" />
               } @else {
                 <p class="bd-muted">العنوان #{{ b.addressId }} لم يعد ضمن عناوين العميل المحفوظة.</p>
               }
@@ -128,3 +180,20 @@
     </div>
   }
 </app-modal>
+
+<ng-template #addrTpl let-a>
+  <div class="bd-addr">
+    <span class="tile tile--brand"><app-icon name="home" [size]="17" /></span>
+    <div class="bd-addr__txt">
+      <strong>{{ a.label || 'عنوان بدون اسم' }} <small class="bd-muted">(عند العميل)</small></strong>
+      <span>{{ a.text || '—' }}</span>
+      @if (a.notes) { <span class="bd-muted">{{ a.notes }}</span> }
+      @if (a.phone) { <span><app-icon name="phone" [size]="12" /> <bdi>{{ a.phone }}</bdi></span> }
+    </div>
+    @if (a.position; as p) {
+      <a class="btn btn-soft btn-sm" [href]="mapsUrl(p)" target="_blank" rel="noopener noreferrer" [attr.data-tip]="formatGeoPoint(p)">
+        <app-icon name="arrow-up-right" [size]="13" /> الخريطة
+      </a>
+    }
+  </div>
+</ng-template>

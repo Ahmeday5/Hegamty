@@ -49,6 +49,9 @@ export interface Specialist {
   documents: SpecialistDocuments;
   /** ISO timestamps, or `null` when the server sent none. */
   createdAt: string | null;
+  /** Soft-deleted by an admin (the record is still readable). */
+  deleted: boolean;
+  deletedAt: string | null;
   updatedAt: string | null;
 }
 

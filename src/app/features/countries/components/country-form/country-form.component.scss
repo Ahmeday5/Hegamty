@@ -93,3 +93,33 @@
     span { font-size: 12px; color: var(--txt3); }
   }
 }
+
+/* ── Price per km with the country's currency beside it ── */
+.cf-money {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  .form-control { padding-inline-end: 78px; }
+
+  &__cur {
+    position: absolute;
+    inset-inline-end: 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--txt3);
+    pointer-events: none;
+    white-space: nowrap;
+    max-width: 66px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.cf-hint--note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 0;
+  line-height: 1.6;
+}

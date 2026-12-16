@@ -1,0 +1,54 @@
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom, map } from 'rxjs';
+import { ApiService } from '../../core/services/api.service';
+import { DialogService } from '../../core/services/dialog.service';
+import { ToastService } from '../../core/services/toast.service';
+import { withInlineHandling } from '../../core/http/http-context.tokens';
+import { ApiError } from '../../core/models/api-response.model';
+import { apiErrorToMessage } from '../../core/utils/api-error.util';
+import { BusySet } from '../../core/utils/busy-set';
+
+/** Whose account — the path segment of `DELETE /admin/{owner}/{id}`. */
+export type AccountOwner = 'clients' | 'specialists' | 'drivers';
+
+const OWNER_META: Record<AccountOwner, { one: string; effect: string }> = {
+  clients: { one: 'العميل', effect: 'لن يتمكن من استخدام التطبيق، وتُلغى حجوزاته القادمة.' },
+  specialists: { one: 'الفني', effect: 'لن يظهر للعملاء، وتُلغى حجوزاته القادمة.' },
+  drivers: { one: 'السائق', effect: 'لن يستقبل رحلات جديدة.' },
+};
+
+/**
+ * Account deletion (confirmed) for the client / technician / driver pages.
+ * The backend soft-deletes; when it refuses (e.g. a trip in progress) its
+ * `message` is shown as-is.
+ */
+@Injectable({ providedIn: 'root' })
+export class AccountDeleteService {
+  private readonly api = inject(ApiService);
+  private readonly dialog = inject(DialogService);
+  private readonly toast = inject(ToastService);
+  private readonly busySet = new BusySet();
+
+  readonly busy = this.busySet.ids;
+
+  /** Resolves `true` once deleted; `false` when cancelled or failed. */
+  async remove(owner: AccountOwner, id: string, name: string): Promise<boolean> {
+    const meta = OWNER_META[owner];
+    const ok = await this.dialog.confirm({
+      title: `حذف ${meta.one}`,
+      message: `سيتم حذف حساب "${name}" نهائيًا من التطبيق. ${meta.effect} لا يمكن التراجع عن هذا الإجراء.`,
+      confirmText: 'حذف الحساب',
+      type: 'danger',
+    });
+    if (!ok || this.busySet.has(id)) return false;
+    const request = this.api.delete<unknown>(`admin/${owner}/${id}`, { context: withInlineHandling() }).pipe(map(() => undefined));
+    try {
+      await firstValueFrom(this.busySet.track(id, request), { defaultValue: undefined });
+      this.toast.success(`تم حذف "${name}"`);
+      return true;
+    } catch (err) {
+      this.toast.error(apiErrorToMessage(err as ApiError, `تعذّر حذف ${meta.one}`), { title: `"${name}"` });
+      return false;
+    }
+  }
+}

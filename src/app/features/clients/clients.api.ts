@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, forkJoin, map } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { withInlineHandling } from '../../core/http/http-context.tokens';
 import { asList, asPaged, fetchAllPages } from '../../core/utils/api-list.util';
@@ -39,9 +39,28 @@ interface ClientDto {
   nationalityCountryId: number | null;
   profileImage: string | null;
   createdAt: string | null;
+  isDeleted?: boolean | null;
+  deletedAt?: string | null;
+  bookingsCount?: number | null;
+  completedBookingsCount?: number | null;
+  cancelledBookingsCount?: number | null;
+  lastBookingAt?: string | null;
+  lastActiveAt?: string | null;
 }
 
-interface ClientAddressDto {
+interface ClientSummaryDto {
+  total: number | null;
+  active: number | null;
+  inactive: number | null;
+  banned: number | null;
+  totalBookings: number | null;
+  newThisMonth: number | null;
+}
+
+const n0 = (v: number | null | undefined) => Math.max(0, Math.round(Number(v) || 0));
+
+/** Also the shape of `address` embedded in admin booking responses. */
+export interface ClientAddressDto {
   id: number;
   label: string | null;
   phone: string | null;
@@ -75,10 +94,17 @@ function toClient(dto: ClientDto): Client {
     photoUrl: resolveAssetUrl(dto.profileImage),
     nationalIdUrl: resolveAssetUrl(dto.nationalIdUrl),
     createdAt: parseApiDate(dto.createdAt),
+    deleted: !!dto.isDeleted,
+    deletedAt: parseApiDate(dto.deletedAt),
+    lastActiveAt: parseApiDate(dto.lastActiveAt),
+    lastBookingAt: parseApiDate(dto.lastBookingAt),
+    bookingsCount: n0(dto.bookingsCount),
+    completedBookingsCount: n0(dto.completedBookingsCount),
+    cancelledBookingsCount: n0(dto.cancelledBookingsCount),
   };
 }
 
-function toAddress(dto: ClientAddressDto): ClientAddress {
+export function toAddress(dto: ClientAddressDto): ClientAddress {
   return {
     id: String(dto.id),
     label: dto.label?.trim() ?? '',
@@ -128,16 +154,20 @@ export class ClientsApi {
     ).pipe(map((list) => list.map(toClient)));
   }
 
-  /** Totals per activity within a residence area — one single-row page each, read from `count`. */
+  /** Totals within a residence area (`/admin/clients/summary`). */
   counts(location: AccountLocationFilter = ANY_LOCATION): Observable<ClientCounts> {
-    const countOf = (active: boolean | null) =>
-      this.api
-        .get<unknown>(ENDPOINT, {
-          params: toParams({ name: null, phone: null, active, ...location }, { pageIndex: 1, pageSize: 1 }),
-          context: withInlineHandling(),
-        })
-        .pipe(map((res) => asPaged<ClientDto>(res).count));
-    return forkJoin({ all: countOf(null), active: countOf(true), inactive: countOf(false) });
+    return this.api
+      .get<ClientSummaryDto | null>(`${ENDPOINT}/summary`, { params: locationParams(location), context: withInlineHandling() })
+      .pipe(
+        map((dto) => ({
+          all: n0(dto?.total),
+          active: n0(dto?.active),
+          inactive: n0(dto?.inactive),
+          banned: n0(dto?.banned),
+          totalBookings: n0(dto?.totalBookings),
+          newThisMonth: n0(dto?.newThisMonth),
+        })),
+      );
   }
 
   byId(id: string): Observable<Client> {

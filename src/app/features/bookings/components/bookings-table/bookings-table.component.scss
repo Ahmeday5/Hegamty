@@ -37,3 +37,11 @@
 
 .skel-row { animation: none !important; }
 .skel-row td { padding-block: 16px; }
+
+.bk-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--txt3);
+}

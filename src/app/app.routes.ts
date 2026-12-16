@@ -97,6 +97,26 @@ export const routes: Routes = [
         loadChildren: () => import('./features/drivers/drivers.routes').then((m) => m.driversRoutes),
       },
       {
+        path: 'notifications',
+        title: 'الإشعارات · HiCan',
+        loadComponent: () =>
+          import('./features/notifications/pages/notifications-page/notifications-page.component').then((m) => m.NotificationsPageComponent),
+      },
+      {
+        path: 'account/profile',
+        title: 'الملف الشخصي · HiCan',
+        loadComponent: () => import('./features/admin-account/pages/profile/profile.component').then((m) => m.AdminProfileComponent),
+      },
+      {
+        path: 'account/settings',
+        title: 'الإعدادات · HiCan',
+        loadComponent: () => import('./features/admin-account/pages/settings/settings.component').then((m) => m.AdminSettingsComponent),
+      },
+      {
+        path: 'support',
+        loadChildren: () => import('./features/support/support.routes').then((m) => m.supportRoutes),
+      },
+      {
         path: 'content',
         loadChildren: () => import('./features/content-pages/content-pages.routes').then((m) => m.contentPagesRoutes),
       },

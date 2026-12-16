@@ -1,0 +1,72 @@
+<app-modal [open]="open()" [title]="modalTitle()" size="md" [closeOnBackdrop]="!saving()" [closeOnEsc]="!saving()" (closed)="close()">
+  @if (serverError(); as err) {
+    <div class="sn-alert" role="alert"><app-icon name="alert" [size]="16" /> <span>{{ err }}</span></div>
+  }
+
+  <form id="send-notification-form" class="form-grid" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    @if (recipient(); as r) {
+      <div class="span-2 sn-to">
+        <span class="tile tile--sm tile--teal"><app-icon name="user" [size]="15" /></span>
+        <div><small>إلى {{ recipientMeta[r.type].one }}</small><strong>{{ r.name }}</strong></div>
+      </div>
+    } @else {
+      <div class="span-2">
+        <span class="form-label" id="sn-aud">المستلمون</span>
+        <div class="sn-aud" role="radiogroup" aria-labelledby="sn-aud">
+          @for (a of audiences; track a) {
+            <button type="button" class="sn-aud__btn" role="radio" [class.is-on]="value().audience === a" [attr.aria-checked]="value().audience === a"
+              [disabled]="saving()" (click)="form.controls.audience.setValue(a)">
+              <app-icon [name]="audienceMeta[a].icon" [size]="15" /> {{ audienceMeta[a].label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div>
+        <label class="form-label" for="sn-country">الدولة</label>
+        <select id="sn-country" class="form-select" formControlName="countryId">
+          <option value="">كل الدول</option>
+          @for (c of countryList(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+        </select>
+      </div>
+
+      <div>
+        <label class="form-label" for="sn-gov">المحافظة</label>
+        <select id="sn-gov" class="form-select" formControlName="governorateId" [attr.disabled]="!value().countryId || null">
+          <option value="">الكل</option>
+          @for (g of governorates(); track g.id) { <option [value]="g.id">{{ g.name }}</option> }
+        </select>
+      </div>
+
+      <p class="span-2 sn-count" aria-live="polite">
+        <app-icon name="users" [size]="14" />
+        @if (audienceCount() === null) { جارٍ حساب عدد المستلمين… }
+        @else { سيصل الإشعار إلى <strong>{{ audienceCount() | num }}</strong> مستلم }
+      </p>
+    }
+
+    <div class="span-2">
+      <label class="form-label" for="sn-title">العنوان <span class="req">*</span>
+        <span class="sn-len">{{ value().title?.length ?? 0 }}/{{ titleMax }}</span></label>
+      <input id="sn-title" class="form-control" formControlName="title" [maxlength]="titleMax" placeholder="مثال: عرض خاص هذا الأسبوع"
+        [class.is-invalid]="invalid('title')" />
+      <app-form-error [control]="form.controls.title" label="العنوان" />
+    </div>
+
+    <div class="span-2">
+      <label class="form-label" for="sn-body">نص الإشعار <span class="req">*</span>
+        <span class="sn-len">{{ value().body?.length ?? 0 }}/{{ bodyMax }}</span></label>
+      <textarea id="sn-body" class="form-control" rows="4" formControlName="body" [maxlength]="bodyMax"
+        placeholder="يظهر في التطبيق وكإشعار على الهاتف" [class.is-invalid]="invalid('body')"></textarea>
+      <app-form-error [control]="form.controls.body" label="نص الإشعار" />
+    </div>
+  </form>
+
+  <ng-container modal-footer>
+    <button type="button" class="btn btn-ghost" [disabled]="saving()" (click)="close()">إلغاء</button>
+    <button type="submit" form="send-notification-form" class="btn btn-pr" [disabled]="saving() || (!recipient() && audienceCount() === 0)">
+      @if (saving()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> جارٍ الإرسال… }
+      @else { <app-icon name="send" [size]="15" /> إرسال }
+    </button>
+  </ng-container>
+</app-modal>

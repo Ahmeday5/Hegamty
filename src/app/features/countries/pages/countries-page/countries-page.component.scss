@@ -128,6 +128,16 @@
     span { font-size: 12px; font-weight: 500; color: var(--txt3); }
   }
 
+  &__km {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: var(--txt3);
+    b { color: var(--txt); font-variant-numeric: tabular-nums; }
+  }
+
   &__stats {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -211,15 +221,6 @@
 
 .icon-btn--sm { width: 28px; height: 28px; border-radius: 8px; }
 .btn-xs { gap: 3px; padding: 4px 8px 4px 6px; font-size: 11.5px; border-radius: 8px; }
-
-/* Placeholder actions — visible for discoverability, not yet functional */
-.btn.is-soon {
-  opacity: 0.55;
-  cursor: not-allowed;
-  &:hover { transform: none; }
-  &.btn-soft:hover { background: var(--pr-l); color: var(--pr); }
-  &.btn-ghost:hover { background: transparent; color: var(--txt2); }
-}
 
 .ctry-add {
   display: grid;

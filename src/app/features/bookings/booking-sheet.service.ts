@@ -32,14 +32,15 @@ export class BookingSheetService {
     this.shown.set(booking);
   }
 
-  openById(id: string, parties: { clientId: string | null; specialistId: string | null }): void {
+  /** `_parties` is kept for existing callers; the booking is fetched by id. */
+  openById(id: string, _parties?: { clientId: string | null; specialistId: string | null }): void {
     const cached = this.known.get(id);
     if (cached) return this.open(cached);
     if (this.loading() === id) return;
 
     this.cancelPending();
     this.loading.set(id);
-    this.pending = this.api.find(id, parties).subscribe({
+    this.pending = this.api.find(id).subscribe({
       next: (booking) => {
         this.loading.set(null);
         if (booking) this.open(booking);

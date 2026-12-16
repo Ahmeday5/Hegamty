@@ -1,13 +1,23 @@
 import { formatSpan } from '../../shared/utils/format.util';
 import { AccountLocationFilter, AccountRef } from '../accounts/account-profile';
+import { ClientAddress } from '../clients/clients.models';
+import { IconName } from '../../shared/components/icon/icon.component';
 import { OPEN_DURATION_LABEL } from '../services/service-catalog.models';
 
 /**
- * Bookings are placed by customers in the app and take place at the
- * customer's home (one of their saved addresses). The dashboard only
- * monitors them — the admin can neither confirm nor cancel a booking.
- * The price is paid to the technician directly, outside the platform.
+ * Bookings are placed in the app and take place either at the customer's
+ * home (one of their saved addresses) or at the technician's place. The
+ * dashboard only monitors them — the admin can neither confirm nor cancel a
+ * booking. The price is paid to the technician directly, outside the platform.
  */
+
+/** Where the session happens — wire values `AtClient` / `AtSpecialist`. */
+export type ServiceLocation = 'atClient' | 'atSpecialist';
+
+export const SERVICE_LOCATION_META: Record<ServiceLocation, { label: string; icon: IconName; chip: string }> = {
+  atClient: { label: 'عند العميل', icon: 'home', chip: 'chip--teal' },
+  atSpecialist: { label: 'عند الأخصائي', icon: 'map-pin', chip: 'chip--purple' },
+};
 
 /** Lifecycle: pending → confirmed → completed, or cancelled along the way. */
 export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
@@ -39,20 +49,90 @@ export interface Booking {
   id: string;
   client: AccountRef;
   specialist: AccountRef;
-  /** One of the client's saved addresses (`/admin/clients/{id}/addresses`). */
+  /** `null` when the backend didn't say — treat as unknown, not as either place. */
+  serviceLocation: ServiceLocation | null;
+  /**
+   * One of the client's saved addresses (`/admin/clients/{id}/addresses`).
+   * Always `null` for sessions at the technician's place.
+   */
   addressId: string | null;
-  /** ISO date of the session. The time of day isn't served yet — show the date only. */
+  /** The address embedded in the response, when the endpoint sends it (`null` otherwise). */
+  address: ClientAddress | null;
+  /** ISO date-time the session starts. */
   date: string | null;
+  /** When it ends (`null` for open-ended sessions). */
+  endsAt: string | null;
+  /** IANA zone of the booking's country, e.g. "Africa/Cairo" — times are shown in it. */
+  timeZone: string | null;
+  /** The driver taking the technician, when one was assigned. */
+  driver: BookingDriver | null;
+  cancelledBy: string;
+  cancellationReason: string;
   status: BookingStatus;
   items: BookingItem[];
   /** Derived from `items`. */
   duration: BookingDuration;
-  /** In the client's country's currency. */
+  /** Price of the services alone (`servicePrice`), in the booking's currency. */
+  servicePrice: number;
+  /**
+   * Transport fee, fixed when the booking was created from the country's
+   * price per km at that time — later price changes don't touch it.
+   */
+  transportFee: number;
+  /** Distance the transport fee was priced on; `null` when not served. */
+  distanceKm: number | null;
+  /** services + transport. In the client's country's currency. */
   totalPrice: number;
+  /** The driver's fare. Shown on its own — it is NOT part of `totalPrice`. `null` = no driver fare. */
+  driverFee: number | null;
   paymentMethod: PaymentMethod;
   /** As sent, for methods the dashboard doesn't know yet. */
   paymentLabel: string;
   notes: string;
+}
+
+export interface BookingDriver {
+  id: string;
+  name: string;
+  phone: string;
+  photoUrl: string | null;
+  vehicle: string;
+  plate: string;
+  /** Wire `TripStatus` (Assigned, Accepted, OnTheWay, Arrived, Completed …). */
+  tripStatus: string;
+  distanceKm: number | null;
+  fare: number | null;
+}
+
+/** Wire `TripStatus` → label. */
+export const TRIP_STATUS_LABELS: Record<string, string> = {
+  assigned: 'بانتظار قبول السائق',
+  accepted: 'قبل السائق الرحلة',
+  rejected: 'رفض السائق الرحلة',
+  ontheway: 'السائق في الطريق',
+  arrived: 'وصل السائق',
+  completed: 'اكتملت الرحلة',
+  cancelled: 'أُلغيت الرحلة',
+};
+
+export const CANCELLED_BY_LABELS: Record<string, string> = {
+  client: 'العميل',
+  specialist: 'الفني',
+  admin: 'الإدارة',
+  system: 'النظام',
+  driver: 'السائق',
+};
+
+/** "9:30 م" in the booking's own time zone (falls back to the browser's). */
+export function formatBookingTime(iso: string | null, timeZone: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(+d)) return '—';
+  try {
+    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: timeZone || undefined }).format(d);
+  } catch {
+    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' }).format(d);
+  }
 }
 
 export const PAYMENT_META: Record<PaymentMethod, { label: string }> = {

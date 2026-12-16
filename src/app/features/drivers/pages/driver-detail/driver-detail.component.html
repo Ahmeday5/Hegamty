@@ -16,14 +16,27 @@
         [disabled]="record.loading()" [class.is-spinning]="record.loading()" (click)="reload()">
         <app-icon name="refresh" [size]="16" />
       </button>
-      <button type="button" class="btn" disabled data-tip="قيد التطوير"><app-icon name="bell" [size]="16" /> إرسال إشعار</button>
+      <button type="button" class="btn" (click)="sending.set(true)"><app-icon name="bell" [size]="16" /> إرسال إشعار</button>
       @if (d.banned) {
         <button type="button" class="btn btn-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="unlock" [size]="16" /> رفع الحظر</button>
       } @else {
         <button type="button" class="btn btn-danger-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="ban" [size]="16" /> حظر الحساب</button>
       }
+      @if (!d.deleted) {
+        <button type="button" class="icon-btn icon-btn--outline icon-btn--red" data-tip="حذف الحساب" aria-label="حذف الحساب"
+          [disabled]="deleting()" (click)="remove()">
+          <app-icon name="trash" [size]="17" />
+        </button>
+      }
     </div>
   </header>
+
+  @if (d.deleted) {
+    <div class="banner banner--red fx">
+      <app-icon name="trash" [size]="18" />
+      <span>هذا الحساب محذوف@if (d.deletedAt) { منذ {{ d.deletedAt | relTime }} } — بياناته معروضة للمراجعة فقط.</span>
+    </div>
+  }
 
   @if (d.banned) {
     <div class="banner banner--red fx">
@@ -45,6 +58,7 @@
       <span><app-icon name="phone" [size]="14" /> <bdi>{{ d.phone || '—' }}</bdi></span>
       <span><app-icon name="user" [size]="14" /> #{{ d.id }}</span>
       @if (d.vehicle.model) { <span><app-icon name="car" [size]="14" /> {{ d.vehicle.model }}</span> }
+      @if (d.place.country) { <app-account-place [place]="d.place" [size]="14" /> }
     </ng-container>
     <ng-container heroChips>
       <span class="chip chip--dot {{ activityMeta[activityOf(d)].chip }}">{{ activityMeta[activityOf(d)].label }}</span>
@@ -53,7 +67,7 @@
     </ng-container>
   </app-account-hero>
 
-  <app-account-tabs class="fx" style="--d: 2" [tabs]="tabs" [active]="activeTab()" (select)="selectTab($event)" />
+  <app-account-tabs class="fx" style="--d: 2" [tabs]="tabs()" [active]="activeTab()" (select)="selectTab($event)" />
 
   @switch (activeTab()) {
     @case ('overview') {
@@ -66,8 +80,16 @@
                 <div class="kv"><span class="kv__k">الاسم الكامل</span><span class="kv__v">{{ d.fullName }}</span></div>
                 <div class="kv"><span class="kv__k">رقم الجوال</span><span class="kv__v"><bdi>{{ d.phone || '—' }}</bdi></span></div>
                 <div class="kv"><span class="kv__k">الرقم القومي</span><span class="kv__v"><bdi class="mono">{{ d.nationalIdNumber || '—' }}</bdi></span></div>
-                <div class="kv"><span class="kv__k">الدولة</span><span class="kv__v"><app-dev-badge /></span></div>
-                <div class="kv"><span class="kv__k">المحافظة</span><span class="kv__v"><app-dev-badge /></span></div>
+                <div class="kv"><span class="kv__k">الدولة</span><span class="kv__v">{{ d.place.country?.name || '—' }}</span></div>
+                <div class="kv"><span class="kv__k">المحافظة</span><span class="kv__v">{{ d.place.governorate?.name || '—' }}</span></div>
+                <div class="kv">
+                  <span class="kv__k">آخر موقع</span>
+                  <span class="kv__v">
+                    @if (d.position; as p) {
+                      <a class="link-btn" [href]="mapsUrl(p)" target="_blank" rel="noopener noreferrer" [attr.data-tip]="formatGeoPoint(p)">عرض على الخريطة</a>
+                    } @else { — }
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -91,6 +113,8 @@
                   <span class="kv__k">رقم اللوحة</span>
                   <span class="kv__v">@if (d.vehicle.plate) { <bdi class="plate">{{ d.vehicle.plate }}</bdi> } @else { — }</span>
                 </div>
+                <div class="kv"><span class="kv__k">رقم رخصة المركبة</span><span class="kv__v"><bdi class="mono">{{ d.vehicleLicenseNumber || '—' }}</bdi></span></div>
+                <div class="kv"><span class="kv__k">انتهاء رخصة القيادة</span><span class="kv__v">{{ d.licenseExpiry | arDate }}</span></div>
               </div>
             </div>
           </div>
@@ -114,23 +138,20 @@
                   </span>
                 </div>
                 <div class="kv"><span class="kv__k">تاريخ التسجيل</span><span class="kv__v">{{ d.createdAt | arDate: true }}</span></div>
-                <div class="kv"><span class="kv__k">آخر نشاط</span><span class="kv__v"><app-dev-badge /></span></div>
+                <div class="kv"><span class="kv__k">آخر نشاط</span><span class="kv__v">@if (d.lastActiveAt) { {{ d.lastActiveAt | relTime }} } @else { <span class="muted">لم يُسجَّل</span> }</span></div>
               </div>
             </div>
 
             <div class="panel fx" style="--d: 2">
-              <div class="panel__head">
-                <h3 class="panel__title">ملخص النشاط</h3>
-                <app-dev-badge />
-              </div>
+              <div class="panel__head"><h3 class="panel__title">ملخص النشاط</h3></div>
               <div class="panel__body">
                 <div class="dev-stats">
-                  <div><small>إجمالي الرحلات</small><strong>—</strong></div>
-                  <div><small>المكتملة</small><strong>—</strong></div>
-                  <div><small>الملغاة</small><strong>—</strong></div>
-                  <div><small>متوسط التقييم</small><strong>—</strong></div>
+                  <button type="button" (click)="selectTab('trips')"><small>إجمالي الرحلات</small><strong>{{ d.trips.total | num }}</strong></button>
+                  <button type="button" (click)="selectTab('trips')"><small>المكتملة</small><strong>{{ d.trips.completed | num }}</strong></button>
+                  <button type="button" (click)="selectTab('trips')"><small>الملغاة / المرفوضة</small><strong>{{ d.trips.cancelled | num }} / {{ d.trips.rejected | num }}</strong></button>
+                  <button type="button" (click)="selectTab('reviews')"><small>متوسط التقييم</small><strong>@if (d.reviewsCount) { {{ d.rating | num: 1 }} ★ } @else { — }</strong></button>
                 </div>
-                <p class="dev-note">ستظهر هنا رحلات السائق وتقييماته بعد ربطها بالخادم.</p>
+                <p class="dev-note">نسبة إكمال الرحلات: <strong>{{ completionRate() }}%</strong> · {{ d.reviewsCount | num }} تقييم من الفنيين</p>
               </div>
             </div>
           </div>
@@ -141,24 +162,22 @@
     }
 
     @case ('trips') {
-      <div class="tab-pane panel">
-        <app-dev-section icon="car" title="رحلات السائق" text="سجل الرحلات التي نفّذها السائق لتوصيل الفنيين، مع حالتها ومواعيدها." />
-      </div>
+      <div class="tab-pane"><app-driver-trips [driverId]="d.id" /></div>
     }
 
     @case ('reviews') {
-      <div class="tab-pane panel">
-        <app-dev-section icon="star" title="تقييمات السائق" text="تقييمات الفنيين للسائق بعد كل رحلة ومتوسط تقييمه." />
-      </div>
+      <div class="tab-pane"><app-driver-reviews [driverId]="d.id" /></div>
     }
 
     @case ('notifications') {
-      <div class="tab-pane panel">
-        <app-dev-section icon="bell" title="إشعارات الحساب" text="الإشعارات التي وصلت إلى السائق داخل التطبيق، وإرسال إشعار جديد له." />
+      <div class="tab-pane">
+        <app-activity-notifications owner="drivers" [accountId]="d.id" [accountName]="d.fullName" />
       </div>
     }
   }
 </section>
+
+<app-send-notification-dialog [open]="sending()" [recipient]="{ type: 'Driver', id: d.id, name: d.fullName }" (closed)="sending.set(false)" />
 } @else {
   <section class="page">
     @switch (record.state()) {

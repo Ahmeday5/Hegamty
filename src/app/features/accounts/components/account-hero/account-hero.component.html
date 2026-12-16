@@ -16,12 +16,8 @@
           <div>
             <dt>{{ s.label }}</dt>
             <dd>
-              @if (s.dev) {
-                <app-dev-badge size="sm" />
-              } @else {
-                {{ s.value === null || s.value === undefined || s.value === '' ? '—' : s.value }}
-                @if (s.unit && s.value !== null && s.value !== undefined) { <small>{{ s.unit }}</small> }
-              }
+              {{ s.value === null || s.value === undefined || s.value === '' ? '—' : s.value }}
+              @if (s.unit && s.value !== null && s.value !== undefined) { <small>{{ s.unit }}</small> }
             </dd>
           </div>
         }

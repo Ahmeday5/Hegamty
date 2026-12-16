@@ -116,3 +116,30 @@
   strong { font-size: 12.5px; }
   span { font-size: 11px; color: var(--txt3); }
 }
+
+/* ── Package type ── */
+.pf-types {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.pf-type {
+  display: grid;
+  gap: 2px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--brd);
+  background: var(--white);
+  font-family: inherit;
+  text-align: start;
+  color: var(--txt2);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+
+  strong { font-size: 13px; font-weight: 700; }
+  span { font-size: 10.5px; color: var(--txt3); line-height: 1.4; }
+  &:hover:not(:disabled) { border-color: var(--pr); }
+  &.is-on { border-color: var(--pr); background: var(--pr-l); color: var(--pr-d); }
+  &.is-on span { color: inherit; opacity: 0.85; }
+  &:disabled { cursor: default; opacity: 0.7; }
+}

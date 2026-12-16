@@ -1,14 +1,11 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar.component';
-import { DevBadgeComponent } from '../../../../shared/components/dev-status/dev-badge.component';
 
 export interface HeroStat {
   label: string;
   /** `null` / empty renders "—". */
   value?: string | number | null;
   unit?: string;
-  /** Not served by the backend yet — renders a "قيد التطوير" badge instead of a value. */
-  dev?: boolean;
 }
 
 /**
@@ -24,7 +21,7 @@ export interface HeroStat {
   selector: 'app-account-hero',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvatarComponent, DevBadgeComponent],
+  imports: [AvatarComponent],
   templateUrl: './account-hero.component.html',
   styleUrl: './account-hero.component.scss',
 })

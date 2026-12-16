@@ -3,7 +3,7 @@ import { BookingPartyComponent } from '../booking-party/booking-party.component'
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
 import { FORMAT_PIPES } from '../../../../shared/pipes/format.pipes';
 import { COUNTRY_PIPES } from '../../../countries/country.pipes';
-import { BOOKING_STATUS_META, Booking, PAYMENT_META, itemsSummary } from '../../bookings.models';
+import { BOOKING_STATUS_META, Booking, PAYMENT_META, SERVICE_LOCATION_META, itemsSummary } from '../../bookings.models';
 import { BOOKING_PIPES } from '../../bookings.pipes';
 
 /** Which party column to leave out — on a profile, the owner is implied. */
@@ -34,6 +34,7 @@ export class BookingsTableComponent {
 
   protected readonly statusMeta = BOOKING_STATUS_META;
   protected readonly paymentMeta = PAYMENT_META;
+  protected readonly locationMeta = SERVICE_LOCATION_META;
   protected readonly itemsSummary = itemsSummary;
   protected readonly skeletonRows = Array.from({ length: 6 }, (_, i) => i);
 

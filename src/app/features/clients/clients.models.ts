@@ -27,6 +27,15 @@ export interface Client {
   nationalIdUrl: string | null;
   /** ISO timestamp, or `null` when the server sent none. */
   createdAt: string | null;
+  /** Soft-deleted by an admin (the record is still readable). */
+  deleted: boolean;
+  deletedAt: string | null;
+  /** Last time the customer used the app; `null` = never / unknown. */
+  lastActiveAt: string | null;
+  lastBookingAt: string | null;
+  bookingsCount: number;
+  completedBookingsCount: number;
+  cancelledBookingsCount: number;
 }
 
 /** A delivery address saved by the customer in the app (home, work …). */
@@ -66,6 +75,10 @@ export interface ClientCounts {
   all: number;
   active: number;
   inactive: number;
+  banned: number;
+  /** Bookings made by the customers counted here. */
+  totalBookings: number;
+  newThisMonth: number;
 }
 
 export type ClientActivity = 'active' | 'inactive';

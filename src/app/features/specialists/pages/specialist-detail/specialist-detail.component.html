@@ -16,7 +16,7 @@
         [disabled]="record.loading()" [class.is-spinning]="record.loading()" (click)="reload()">
         <app-icon name="refresh" [size]="16" />
       </button>
-      <button type="button" class="btn" disabled data-tip="قيد التطوير"><app-icon name="bell" [size]="16" /> إرسال إشعار</button>
+      <button type="button" class="btn" (click)="sending.set(true)"><app-icon name="bell" [size]="16" /> إرسال إشعار</button>
       @if (s.status === 'approved') {
         <button type="button" class="btn" [disabled]="busy()" (click)="reject()"><app-icon name="x" [size]="16" /> إلغاء الاعتماد</button>
       }
@@ -25,11 +25,21 @@
       } @else {
         <button type="button" class="btn btn-danger-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="ban" [size]="16" /> حظر الحساب</button>
       }
-      <button type="button" class="icon-btn icon-btn--outline icon-btn--red" disabled data-tip="الحذف قيد التطوير" aria-label="حذف">
-        <app-icon name="trash" [size]="17" />
-      </button>
+      @if (!s.deleted) {
+        <button type="button" class="icon-btn icon-btn--outline icon-btn--red" data-tip="حذف الحساب" aria-label="حذف الحساب"
+          [disabled]="deleting()" (click)="remove()">
+          <app-icon name="trash" [size]="17" />
+        </button>
+      }
     </div>
   </header>
+
+  @if (s.deleted) {
+    <div class="banner banner--red fx">
+      <app-icon name="trash" [size]="18" />
+      <span>هذا الحساب محذوف@if (s.deletedAt) { منذ {{ s.deletedAt | relTime }} } — بياناته معروضة للمراجعة فقط.</span>
+    </div>
+  }
 
   @if (s.banned) {
     <div class="banner banner--red fx">
@@ -312,12 +322,13 @@
 
     @case ('notifications') {
       <div class="tab-pane">
-        <app-preview-notice>إشعارات الحساب قيد التطوير — البيانات المعروضة تجريبية للعرض فقط.</app-preview-notice>
-        @if (activity(); as a) { <app-activity-notifications [notifications]="a.history.notifications" /> }
+        <app-activity-notifications owner="specialists" [accountId]="s.id" [accountName]="s.fullName" />
       </div>
     }
   }
 </section>
+
+<app-send-notification-dialog [open]="sending()" [recipient]="{ type: 'Specialist', id: s.id, name: s.fullName }" (closed)="sending.set(false)" />
 } @else {
   <section class="page">
     @switch (record.state()) {

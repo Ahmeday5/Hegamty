@@ -15,8 +15,21 @@
 
     <div>
       <label class="form-label" for="pk-price">السعر ({{ currency() }})</label>
-      <input id="pk-price" type="number" min="1" inputmode="decimal" class="form-control" formControlName="price" [class.is-invalid]="invalid('price')" />
+      <input id="pk-price" type="number" [min]="minPrice()" inputmode="decimal" class="form-control" formControlName="price" [class.is-invalid]="invalid('price')" />
       <app-form-error [control]="form.controls.price" label="السعر" />
+    </div>
+
+    <div class="span-2">
+      <span class="form-label" id="pk-type">نوع الباقة</span>
+      <div class="pf-types" role="radiogroup" aria-labelledby="pk-type">
+        @for (t of types; track t) {
+          <button type="button" class="pf-type" role="radio" [class.is-on]="value().type === t" [attr.aria-checked]="value().type === t"
+            [disabled]="saving()" (click)="setType(t)">
+            <strong>{{ typeMeta[t].label }}</strong>
+            <span>{{ typeMeta[t].hint }}</span>
+          </button>
+        }
+      </div>
     </div>
 
     <div class="span-2">

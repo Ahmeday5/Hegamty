@@ -11,11 +11,12 @@ import { DialogService } from '../../../../core/services/dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/api-response.model';
 import { apiErrorToMessage } from '../../../../core/utils/api-error.util';
-import { PeopleStore } from '../../../people/people.store';
 import { ServiceCatalogApi } from '../../../services/service-catalog.api';
 import { NO_FILTER } from '../../../services/service-catalog.models';
-import { DemoBookingsStore } from '../../../bookings/demo-bookings.store';
-import { DemoSubscriptionsStore } from '../../../packages/demo-subscriptions.store';
+import { DashboardApi } from '../../../dashboard/dashboard.api';
+import { CountryPerformance } from '../../../dashboard/dashboard.models';
+import { PackagesApi } from '../../../packages/packages.api';
+import { BACKEND_FEATURES } from '../../../../core/config/backend-features';
 import { CountryFormComponent } from '../../components/country-form/country-form.component';
 import { GovernoratesDialogComponent } from '../../components/governorates-dialog/governorates-dialog.component';
 import { CountryFlagComponent } from '../../country-flag.component';
@@ -49,12 +50,11 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
 })
 export class CountriesPageComponent {
   private readonly store = inject(CountriesStore);
-  private readonly people = inject(PeopleStore);
   private readonly catalogApi = inject(ServiceCatalogApi);
   private readonly scope = inject(CountryScopeService);
   private readonly router = inject(Router);
-  private readonly bookings = inject(DemoBookingsStore);
-  private readonly packages = inject(DemoSubscriptionsStore);
+  private readonly dashboardApi = inject(DashboardApi);
+  private readonly packagesApi = inject(PackagesApi);
   private readonly dialog = inject(DialogService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -85,10 +85,24 @@ export class CountriesPageComponent {
   private readonly requestedPage = signal(1);
 
   /**
+   * Per-country totals (clients, technicians, drivers, bookings …) from
+   * `/admin/dashboard` (`countryPerformance`). `null` while loading or if the
+   * request failed — the cards then show "—".
+   */
+  private readonly performance = toSignal(
+    this.dashboardApi.snapshot({ countryId: null, referenceDate: null }).pipe(
+      map((snap) => new Map<string, CountryPerformance>(snap.countries.map((c) => [c.countryId, c]))),
+      catchError(() => of(null)),
+    ),
+    { initialValue: null },
+  );
+
+  /**
    * Active services priced in each country (real catalog). `null` while
    * loading or if the request failed — the card then shows "—" and no warning.
+   * Once the backend serves `activeServicesCount`, it's read from `performance` instead.
    */
-  private readonly activeServicesByCountry = toSignal(
+  private readonly activeServicesByCountry = BACKEND_FEATURES.countryActiveCounts ? signal(null) : toSignal(
     this.catalogApi.listAll({ ...NO_FILTER, active: true }).pipe(
       map((list) => {
         const counts = new Map<string, number>();
@@ -102,20 +116,43 @@ export class CountriesPageComponent {
     { initialValue: null },
   );
 
-  private readonly rows = computed(() =>
-    this.store.all().map((c) => {
-      const inCountry = <T extends { countryId: string }>(list: T[]) => list.filter((x) => x.countryId === c.id);
+  /** Active packages per country (real catalog); replaced by `activePackagesCount` once served. */
+  private readonly activePackagesByCountry = BACKEND_FEATURES.countryActiveCounts ? signal(null) : toSignal(
+    this.packagesApi.listAll({ name: null, countryId: null, active: true }).pipe(
+      map((list) => {
+        const counts = new Map<string, number>();
+        for (const p of list) counts.set(p.countryId, (counts.get(p.countryId) ?? 0) + 1);
+        return counts;
+      }),
+      catchError(() => of(null)),
+    ),
+    { initialValue: null },
+  );
+
+  private readonly rows = computed(() => {
+    const perfMap = this.performance();
+    const services = this.activeServicesByCountry();
+    const packages = this.activePackagesByCountry();
+    return this.store.all().map((c) => {
+      const perf = perfMap?.get(c.id) ?? null;
+      // A country missing from `countryPerformance` has nothing yet.
+      const fromPerf = (pick: (p: CountryPerformance) => number) => (perfMap ? (perf ? pick(perf) : 0) : null);
       return {
         country: c,
-        customers: inCountry(this.people.list('customers')()).length,
-        technicians: inCountry(this.people.list('technicians')()).length,
-        drivers: inCountry(this.people.list('drivers')()).length,
-        services: this.activeServicesByCountry()?.get(c.id) ?? (this.activeServicesByCountry() ? 0 : null),
-        packages: inCountry(this.packages.all()).filter((p) => p.active).length,
-        bookings: inCountry(this.bookings.all()).length,
+        customers: fromPerf((p) => p.clients),
+        technicians: fromPerf((p) => p.specialists),
+        drivers: fromPerf((p) => p.drivers),
+        bookings: fromPerf((p) => p.bookings),
+        pendingTechnicians: fromPerf((p) => p.pendingSpecialists),
+        services: BACKEND_FEATURES.countryActiveCounts
+          ? (perf?.activeServices ?? (perfMap ? 0 : null))
+          : (services?.get(c.id) ?? (services ? 0 : null)),
+        packages: BACKEND_FEATURES.countryActiveCounts
+          ? (perf?.activePackages ?? (perfMap ? 0 : null))
+          : (packages?.get(c.id) ?? (packages ? 0 : null)),
       };
-    }),
-  );
+    });
+  });
 
   protected readonly visibleRows = computed(() => {
     const q = foldText(this.query());
@@ -199,6 +236,12 @@ export class CountriesPageComponent {
     this.openGovernorates(c);
   }
 
+  /** Opens the overview scoped to this country (the header's global filter). */
+  protected viewDashboard(c: Country): void {
+    this.scope.select(c.id);
+    this.router.navigate(['/dashboard']);
+  }
+
   /** Opens the services page scoped to this country through the header's global filter. */
   protected viewServices(c: Country): void {
     this.scope.select(c.id);
@@ -253,12 +296,16 @@ export class CountriesPageComponent {
       });
   }
 
+  /** The backend's message first; the local explanation only when it sent none. */
   private deleteErrorMessage(c: Country, err: ApiError): string {
     if (err?.status !== 409) return apiErrorToMessage(err, 'حدث خطأ أثناء الحذف، حاول مرة أخرى.');
     const linked = c.governorates.length;
-    return linked
-      ? `الدولة مرتبطة بـ ${countDivisions(linked, c.division)} وربما خدمات أو حسابات. يجب إزالة هذه البيانات أولًا.`
-      : 'الدولة مرتبطة بسجلات أخرى (خدمات أو حسابات أو حجوزات). يجب إزالة هذه البيانات أولًا.';
+    return apiErrorToMessage(
+      err,
+      linked
+        ? `الدولة مرتبطة بـ ${countDivisions(linked, c.division)} وربما خدمات أو حسابات. يجب إزالة هذه البيانات أولًا.`
+        : 'الدولة مرتبطة بسجلات أخرى (خدمات أو حسابات أو حجوزات). يجب إزالة هذه البيانات أولًا.',
+    );
   }
 
   private setDeleting(id: string, on: boolean): void {

@@ -1,0 +1,101 @@
+<section class="page">
+  <header class="page-head fx">
+    <div>
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a routerLink="/dashboard">الرئيسية</a>
+        <span class="crumbs__sep">/</span>
+        <span class="crumbs__current">الإعدادات</span>
+      </nav>
+      <h1 class="page-head__title">الإعدادات</h1>
+      <p class="page-head__sub">تفضيلاتك الشخصية في لوحة التحكم — لا تؤثر على باقي المديرين</p>
+    </div>
+    <div class="page-head__actions">
+      <a class="btn" routerLink="/account/profile"><app-icon name="user" [size]="16" /> الملف الشخصي</a>
+    </div>
+  </header>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="panel fx"><div class="panel__body">@for (r of [1, 2, 3, 4, 5]; track r) { <span class="skel st-skel"></span> }</div></div>
+    }
+    @case ('error') {
+      <div class="panel empty fx">
+        <span class="empty__icon empty__icon--red"><app-icon name="alert" [size]="26" /></span>
+        <p class="empty__title">{{ loadError() }}</p>
+        <button type="button" class="btn btn-soft btn-sm" (click)="load()"><app-icon name="refresh" [size]="14" /> إعادة المحاولة</button>
+      </div>
+    }
+    @default {
+      @if (draft(); as d) {
+        @if (saveError(); as err) {
+          <div class="st-alert fx" role="alert"><app-icon name="alert" [size]="16" /> <span>{{ err }}</span></div>
+        }
+
+        <div class="grid grid--2">
+          <div class="panel fx" style="--d: 1">
+            <div class="panel__head">
+              <div>
+                <h3 class="panel__title">تنبيهات الإشعارات</h3>
+                <p class="panel__sub">الأنواع المتوقفة تظل في قائمة الإشعارات، لكن بدون تنبيه منبثق أو صوت</p>
+              </div>
+            </div>
+            <div class="panel__body">
+              @for (g of groups; track g.title) {
+                <div class="st-group">
+                  <div class="st-group__head">
+                    <strong>{{ g.title }}</strong>
+                    <span>
+                      <button type="button" class="link-btn" (click)="setGroup(g.types, true)">تشغيل الكل</button> ·
+                      <button type="button" class="link-btn" (click)="setGroup(g.types, false)">إيقاف الكل</button>
+                    </span>
+                  </div>
+                  @for (t of g.types; track t) {
+                    <div class="st-row">
+                      <span class="tile tile--sm tile--{{ typeMeta[t].tone }}"><app-icon [name]="typeMeta[t].icon" [size]="14" /></span>
+                      <span class="st-row__label">{{ typeMeta[t].label }}</span>
+                      <button type="button" class="switch" role="switch" [class.is-on]="isOn(t)" [attr.aria-checked]="isOn(t)"
+                        [attr.aria-label]="typeMeta[t].label" (click)="toggle(t)"></button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="panel fx" style="--d: 2">
+              <div class="panel__head"><h3 class="panel__title">عام</h3></div>
+              <div class="panel__body">
+                <div class="st-row">
+                  <span class="tile tile--sm tile--teal"><app-icon name="bell" [size]="14" /></span>
+                  <span class="st-row__label">
+                    صوت الإشعارات
+                    <small>تنبيه صوتي قصير عند وصول إشعار جديد</small>
+                  </span>
+                  <button type="button" class="switch" role="switch" [class.is-on]="d.soundEnabled" [attr.aria-checked]="d.soundEnabled"
+                    aria-label="صوت الإشعارات" (click)="setSound(!d.soundEnabled)"></button>
+                </div>
+
+                <div class="st-field">
+                  <label class="form-label" for="st-country">الدولة الافتراضية</label>
+                  <select id="st-country" class="form-select" (change)="setCountry($any($event.target).value)">
+                    <option value="" [selected]="!d.defaultCountryId">كل الدول</option>
+                    @for (c of countries(); track c.id) { <option [value]="c.id" [selected]="c.id === d.defaultCountryId">{{ c.name }}</option> }
+                  </select>
+                  <small>تُفتح لوحة التحكم على هذه الدولة في أي متصفح لم تختر فيه دولة من قبل.</small>
+                </div>
+              </div>
+            </div>
+
+            <div class="st-actions fx" style="--d: 3">
+              <button type="button" class="btn btn-ghost" [disabled]="saving() || !dirty()" (click)="reset()">تجاهل التغييرات</button>
+              <button type="button" class="btn btn-pr" [disabled]="saving() || !dirty()" (click)="save()">
+                @if (saving()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> جارٍ الحفظ… } @else { حفظ الإعدادات }
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    }
+  }
+</section>

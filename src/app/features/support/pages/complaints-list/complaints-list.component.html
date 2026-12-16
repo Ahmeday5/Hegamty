@@ -1,0 +1,234 @@
+<section class="page">
+  <header class="page-head fx">
+    <div>
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a routerLink="/dashboard">الرئيسية</a>
+        <span class="crumbs__sep">/</span>
+        <span class="crumbs__current">الشكاوى والاقتراحات</span>
+      </nav>
+      <h1 class="page-head__title">الشكاوى والاقتراحات</h1>
+      <p class="page-head__sub">رسائل المستخدمين من التطبيق — {{ countryLabel() }}</p>
+    </div>
+    <div class="page-head__actions">
+      <button type="button" class="icon-btn icon-btn--outline icon-btn--green" data-tip="تحديث" aria-label="تحديث القائمة"
+        [disabled]="state() === 'loading'" [class.is-spinning]="state() === 'loading'" (click)="reload()">
+        <app-icon name="refresh" [size]="16" />
+      </button>
+    </div>
+  </header>
+
+  @if (features.complaintsSummary && summary(); as s) {
+    <div class="grid grid--4 cp-kpis">
+      <div class="panel cp-kpi fx" style="--d: 1"><small>إجمالي الرسائل</small><strong class="num">{{ s.total | num }}</strong>
+        <span>{{ s.complaints | num }} شكوى · {{ s.suggestions | num }} اقتراح</span></div>
+      <button type="button" class="panel cp-kpi cp-kpi--amber fx" style="--d: 2" (click)="setStatus('open')"><small>مفتوحة</small><strong class="num">{{ s.open | num }}</strong></button>
+      <button type="button" class="panel cp-kpi cp-kpi--blue fx" style="--d: 3" (click)="setStatus('inProgress')"><small>قيد المعالجة</small><strong class="num">{{ s.inProgress | num }}</strong></button>
+      <button type="button" class="panel cp-kpi cp-kpi--green fx" style="--d: 4" (click)="setStatus('resolved')"><small>تم الحل</small><strong class="num">{{ s.resolved | num }}</strong></button>
+    </div>
+  }
+
+  <div class="panel fx cp-panel" style="--d: 1">
+    @if (features.complaintFilters) {
+      <div class="toolbar cp-filters">
+        <label class="search toolbar__grow">
+          <app-icon name="search" [size]="17" />
+          <input type="search" [ngModel]="searchText()" (ngModelChange)="searchText.set($event)"
+            placeholder="ابحث في الموضوع أو النص أو اسم المرسل أو رقمه…" aria-label="بحث في الرسائل" />
+        </label>
+        <div class="seg" role="tablist" aria-label="النوع">
+          <button type="button" class="seg__btn" role="tab" [class.is-on]="type() === null" (click)="type.set(null)">الكل</button>
+          @for (t of types; track t) {
+            <button type="button" class="seg__btn" role="tab" [class.is-on]="type() === t" (click)="type.set(t)">{{ typeMeta[t].label }}</button>
+          }
+        </div>
+        <input type="date" class="form-control form-control-sm cp-date" aria-label="من تاريخ" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event || null)" />
+        <input type="date" class="form-control form-control-sm cp-date" aria-label="إلى تاريخ" [ngModel]="toDate()" (ngModelChange)="toDate.set($event || null)" />
+        @if (hasExtraFilters()) {
+          <button type="button" class="btn btn-ghost btn-sm" (click)="clearExtraFilters()"><app-icon name="x" [size]="14" /> مسح</button>
+        }
+      </div>
+    }
+
+    <div class="status-bar">
+      <div class="seg" role="tablist" aria-label="حالة الرسالة">
+        <button type="button" class="seg__btn" role="tab" [class.is-on]="status() === null" [attr.aria-selected]="status() === null"
+          (click)="setStatus(null)">الكل</button>
+        @for (s of statuses; track s) {
+          <button type="button" class="seg__btn" role="tab" [class.is-on]="status() === s" [attr.aria-selected]="status() === s"
+            (click)="setStatus(s)">{{ statusMeta[s].label }}</button>
+        }
+      </div>
+
+      <div class="cp-tools">
+        <select class="form-select form-select-sm cp-user" aria-label="نوع المرسل" [ngModel]="userType() ?? ''" (ngModelChange)="setUserType($event)">
+          <option value="">كل المستخدمين</option>
+          @for (u of userTypes; track u) { <option [value]="u">{{ userTypeMeta[u].label }}</option> }
+        </select>
+        <span class="result-count" aria-live="polite">
+          @if (firstLoad()) { جارٍ التحميل… }
+          @else if (state() !== 'error') {
+            {{ pageMeta().count | num }} رسالة
+            @if (items().length) {
+              <span class="cp-split">(في هذه الصفحة: {{ pageTypeCounts().complaints | num }} شكوى · {{ pageTypeCounts().suggestions | num }} اقتراح)</span>
+            }
+          }
+        </span>
+      </div>
+    </div>
+
+    <div class="dtable-wrap" [attr.aria-busy]="state() === 'loading'">
+      <table class="dtable" [class.is-stale]="state() === 'loading' && !firstLoad()">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>النوع</th>
+            @if (features.complaintSender) { <th>المرسل</th> }
+            <th>الموضوع</th>
+            <th>الحجز</th>
+            <th>الحالة</th>
+            <th>التاريخ</th>
+            <th class="th-actions"><span class="sr-only">التفاصيل</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (firstLoad()) {
+            @for (r of skeletonRows; track r) {
+              <tr class="skel-row" aria-hidden="true">
+                @for (c of features.complaintSender ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6]; track c) {
+                  <td><span class="skel" [style.width.px]="40 + ((r * 13 + c * 17) % 60)"></span></td>
+                }
+                <td></td>
+              </tr>
+            }
+          } @else if (state() === 'error') {
+            <tr>
+              <td [attr.colspan]="columns">
+                <div class="empty">
+                  <span class="empty__icon"><app-icon name="alert" [size]="26" /></span>
+                  <p class="empty__title">{{ loadError() }}</p>
+                  <button type="button" class="btn btn-soft btn-sm" (click)="reload()"><app-icon name="refresh" [size]="14" /> إعادة المحاولة</button>
+                </div>
+              </td>
+            </tr>
+          } @else {
+            @for (c of items(); track c.id; let i = $index) {
+              <tr class="is-link" [style.--d]="i" (click)="open(c)">
+                <td><span class="cp-id">#{{ c.id }}</span></td>
+                <td><span class="chip {{ typeMeta[c.type].chip }}">{{ typeMeta[c.type].label }}</span></td>
+                @if (features.complaintSender) {
+                  <td>
+                    @if (c.sender; as u) {
+                      <div class="person">
+                        <app-avatar [name]="u.name" [src]="u.imageUrl" [size]="30" />
+                        <div class="person__txt">
+                          <strong>{{ u.name }}</strong>
+                          <span>@if (u.type) { {{ userTypeMeta[u.type].one }} } @if (u.phone) { · <bdi>{{ u.phone }}</bdi> }</span>
+                        </div>
+                      </div>
+                    } @else { <span class="muted">—</span> }
+                  </td>
+                }
+                <td class="cp-subject">
+                  <strong>{{ c.subject || 'بدون عنوان' }}</strong>
+                  <span>{{ c.message || '—' }}</span>
+                </td>
+                <td>@if (c.bookingId) { <span class="cp-id">#{{ c.bookingRef || c.bookingId }}</span> } @else { <span class="muted">—</span> }</td>
+                <td><span class="chip chip--dot {{ statusMeta[c.status].chip }}">{{ statusMeta[c.status].label }}</span></td>
+                <td class="muted">{{ c.createdAt ? (c.createdAt | arDate) : '—' }}</td>
+                <td (click)="$event.stopPropagation()">
+                  <div class="actions">
+                    <button type="button" class="icon-btn icon-btn--blue" data-tip="عرض والرد" [attr.aria-label]="'عرض ' + typeMeta[c.type].label + ' ' + c.id"
+                      (click)="open(c)">
+                      <app-icon name="message" [size]="16" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="columns">
+                  <div class="empty">
+                    <span class="empty__icon"><app-icon name="inbox" [size]="26" /></span>
+                    <p class="empty__title">لا توجد شكاوى أو اقتراحات</p>
+                    <p class="empty__text">جرّب تغيير الفلاتر أو الدولة المختارة.</p>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (state() !== 'error' && pageMeta().count) {
+      <div class="cp-foot">
+        <app-pagination [pageIndex]="pageMeta().pageIndex" [pageSize]="pageMeta().pageSize" [count]="pageMeta().count"
+          [totalPages]="pageMeta().totalPages" [pageSizeOptions]="pageSizes" [disabled]="state() === 'loading'"
+          (pageChange)="pageIndex.set($event)" (pageSizeChange)="changePageSize($event)" />
+      </div>
+    }
+  </div>
+</section>
+
+<app-modal [open]="!!selected()" size="md" [closeOnBackdrop]="!saving()" [closeOnEsc]="!saving()"
+  [title]="selected() ? typeMeta[selected()!.type].label + ' #' + selected()!.id : ''" (closed)="close()">
+  @if (selected(); as c) {
+    <div class="cp-detail">
+      <div class="cp-detail__meta">
+        <span class="chip {{ typeMeta[c.type].chip }}">{{ typeMeta[c.type].label }}</span>
+        <span class="chip chip--dot {{ statusMeta[c.status].chip }}">{{ statusMeta[c.status].label }}</span>
+        @if (c.createdAt) { <span class="muted"><app-icon name="calendar" [size]="13" /> {{ c.createdAt | arDate }}</span> }
+        @if (c.bookingId) { <a class="muted cp-booking" [routerLink]="['/bookings']" [queryParams]="{ booking: c.bookingId }" (click)="close()"><app-icon name="file" [size]="13" /> الحجز #{{ c.bookingRef || c.bookingId }}</a> }
+      </div>
+
+      @if (c.sender; as u) {
+        <div class="cp-sender">
+          <app-avatar [name]="u.name" [src]="u.imageUrl" [size]="36" />
+          <div>
+            <small>من @if (u.type) { {{ userTypeMeta[u.type].one }} } @if (u.countryName) { · {{ u.countryName }} }</small>
+            @if (u.type && u.id) {
+              <a class="link-btn" [routerLink]="[userTypeMeta[u.type].route, u.id]" (click)="close()">{{ u.name }}</a>
+            } @else { <strong>{{ u.name }}</strong> }
+            @if (u.phone) { <span><bdi>{{ u.phone }}</bdi></span> }
+          </div>
+        </div>
+      }
+
+      <div class="cp-msg">
+        <strong>{{ c.subject || 'بدون عنوان' }}</strong>
+        <p>{{ c.message || '—' }}</p>
+      </div>
+
+      @if (saveError(); as err) {
+        <div class="cp-alert" role="alert"><app-icon name="alert" [size]="16" /> <span>{{ err }}</span></div>
+      }
+
+      <div>
+        <span class="form-label" id="cp-status">الحالة</span>
+        <div class="seg" role="radiogroup" aria-labelledby="cp-status">
+          @for (s of statuses; track s) {
+            <button type="button" class="seg__btn" role="radio" [class.is-on]="replyStatus() === s" [attr.aria-checked]="replyStatus() === s"
+              [disabled]="saving()" (click)="replyStatus.set(s)">{{ statusMeta[s].label }}</button>
+          }
+        </div>
+      </div>
+
+      <div>
+        <label class="form-label" for="cp-reply">
+          رد الإدارة <span class="cp-count">{{ replyText().length }}/{{ replyMax }}</span>
+        </label>
+        <textarea id="cp-reply" class="form-control" rows="4" [maxlength]="replyMax" [disabled]="saving()"
+          [ngModel]="replyText()" (ngModelChange)="replyText.set($event)" placeholder="اكتب ردًا يظهر للمستخدم في التطبيق"></textarea>
+        @if (c.repliedAt) { <small class="muted">آخر رد: {{ c.repliedAt | arDate }}@if (c.repliedByAdminName) { · بواسطة {{ c.repliedByAdminName }} }</small> }
+      </div>
+    </div>
+  }
+
+  <ng-container modal-footer>
+    <button type="button" class="btn btn-ghost" [disabled]="saving()" (click)="close()">إغلاق</button>
+    <button type="button" class="btn btn-pr" [disabled]="saving() || !dirty()" (click)="save()">
+      @if (saving()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> جارٍ الحفظ… }
+      @else { حفظ }
+    </button>
+  </ng-container>
+</app-modal>
