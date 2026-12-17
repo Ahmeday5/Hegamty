@@ -6,6 +6,7 @@ import { CountsScope, countsScopeKey } from '../accounts/account-profile';
 import { DeletedOnlyPages, fetchAccountsPage, onlyDeletedIf } from '../accounts/deleted-accounts';
 import { ScopedCounts } from '../../core/utils/scoped-counts';
 import { SpecialistsApi } from './specialists.api';
+import { AdminCountersStore } from '../admin-counters/admin-counters.store';
 import { NO_SPECIALIST_FILTER, Specialist, SpecialistCounts, SpecialistFilter, SpecialistStatus } from './specialists.models';
 
 const locationOf = ({ countryId, governorateId, deletedOnly }: SpecialistFilter): CountsScope => ({ countryId, governorateId, deletedOnly });
@@ -21,6 +22,7 @@ const locationOf = ({ countryId, governorateId, deletedOnly }: SpecialistFilter)
 @Injectable({ providedIn: 'root' })
 export class SpecialistsStore {
   private readonly api = inject(SpecialistsApi);
+  private readonly counters = inject(AdminCountersStore);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly deletedPages = new DeletedOnlyPages<Specialist, SpecialistFilter>((f) => this.api.listAll(f));
@@ -96,6 +98,8 @@ export class SpecialistsStore {
   private setStatus(s: Specialist, status: SpecialistStatus): Specialist {
     const next = this.apply({ ...s, status });
     this.refreshCounts();
+    // Approving / rejecting changes the "waiting for review" badge.
+    this.counters.refresh();
     return next;
   }
 

@@ -14,7 +14,7 @@ export interface MenuItem {
 }
 
 /** Counters the sidebar knows how to resolve. */
-export type MenuBadge = 'unreadNotifications';
+export type MenuBadge = 'unreadNotifications' | 'openComplaints' | 'pendingSpecialists';
 
 export interface MenuSection {
   label: string;

@@ -20,9 +20,9 @@
         <a class="sbi" [routerLink]="item.route" routerLinkActive="on" [attr.title]="layout.collapsed() ? item.label : null"
           [style.--d]="s * 3 + i" (click)="layout.closeMobile()">
           @let badge = badgeOf(item);
-          <span class="sbi-icon"><app-icon [name]="iconName(item)" [size]="18" />@if (badge) { <i class="sbi-dot" aria-hidden="true"></i> }</span>
+          <span class="sbi-icon"><app-icon [name]="iconName(item)" [size]="18" />@if (badge) { <i class="sbi-dot sbi-dot--{{ badge.tone }}" aria-hidden="true"></i> }</span>
           <span class="sbi-label">{{ item.label }}</span>
-          @if (badge) { <span class="sbi-badge" [attr.aria-label]="badge + ' غير مقروء'">{{ badge }}</span> }
+          @if (badge) { <span class="sbi-badge sbi-badge--{{ badge.tone }}" [attr.aria-label]="badge.label" [attr.title]="badge.label">{{ badge.text }}</span> }
           <app-icon class="sbi-arrow" name="chevron-left" [size]="16" />
         </a>
       }

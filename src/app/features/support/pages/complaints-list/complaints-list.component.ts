@@ -17,6 +17,7 @@ import { PageMeta } from '../../../../core/models/page.model';
 import { apiErrorToMessage, apiFieldErrors } from '../../../../core/utils/api-error.util';
 import { CountryScopeService } from '../../../countries/country-scope.service';
 import { SupportApi } from '../../support.api';
+import { AdminCountersStore } from '../../../admin-counters/admin-counters.store';
 import {
   COMPLAINT_STATUSES,
   COMPLAINT_STATUS_META,
@@ -53,6 +54,7 @@ export class ComplaintsListComponent {
 
   private readonly api = inject(SupportApi);
   private readonly scope = inject(CountryScopeService);
+  private readonly counters = inject(AdminCountersStore);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -254,6 +256,7 @@ export class ComplaintsListComponent {
           this.saving.set(false);
           this.selected.set(null);
           this.toast.success(`تم تحديث ${this.typeMeta[next.type].label} #${next.id}`);
+          if (next.status !== c.status) this.counters.refresh();
           // The row may no longer match the status tab; the totals moved.
           if ((this.status() && this.status() !== next.status) || BACKEND_FEATURES.complaintsSummary) this.reload();
         },

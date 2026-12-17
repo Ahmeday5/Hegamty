@@ -18,7 +18,7 @@ export const NAV_SECTIONS: MenuSection[] = [
     label: 'المتابعة اليومية',
     items: [
       { id: 'bookings', label: 'الحجوزات', route: '/bookings', icon: 'calendar' },
-      { id: 'complaints', label: 'الشكاوى والاقتراحات', route: '/support/complaints', icon: 'inbox' },
+      { id: 'complaints', label: 'الشكاوى والاقتراحات', route: '/support/complaints', icon: 'inbox', badge: 'openComplaints' },
       { id: 'notifications', label: 'الإشعارات', route: '/notifications', icon: 'bell', badge: 'unreadNotifications' },
       { id: 'reviews', label: 'التقييمات', route: '/reviews', icon: 'star' },
     ],
@@ -27,7 +27,7 @@ export const NAV_SECTIONS: MenuSection[] = [
     // Technicians first: they're the ones waiting for review / approval.
     label: 'الحسابات',
     items: [
-      { id: 'technicians', label: 'الفنيون', route: '/technicians', icon: 'stethoscope' },
+      { id: 'technicians', label: 'الفنيون', route: '/technicians', icon: 'stethoscope', badge: 'pendingSpecialists' },
       { id: 'customers', label: 'العملاء', route: '/customers', icon: 'users' },
       { id: 'drivers', label: 'السائقون', route: '/drivers', icon: 'car' },
     ],

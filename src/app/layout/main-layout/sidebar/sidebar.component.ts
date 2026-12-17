@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { LayoutService } from '../../../core/services/layout.service';
 import { NAV_SECTIONS } from '../../../core/constants/nav.constants';
@@ -6,7 +6,11 @@ import { IconComponent, IconName } from '../../../shared/components/icon/icon.co
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { MenuBadge, MenuItem } from '../../../core/models/menu-item.model';
 import { AdminNotificationsStore } from '../../../features/notifications/admin-notifications.store';
+import { AdminCountersStore } from '../../../features/admin-counters/admin-counters.store';
 import { environment } from '../../../../environments/environment';
+
+/** Badge colour: accent = informational, amber = waiting on the admin, red = needs attention. */
+type BadgeTone = 'accent' | 'amber' | 'red';
 
 @Component({
   selector: 'app-sidebar',
@@ -22,14 +26,23 @@ export class SidebarComponent {
   protected readonly version = environment.appVersion;
 
   private readonly notifications = inject(AdminNotificationsStore);
-  /** Live counters by badge key; 0 hides the badge. */
-  private readonly badges = computed<Record<MenuBadge, number>>(() => ({
-    unreadNotifications: this.notifications.unread(),
+  private readonly counters = inject(AdminCountersStore);
+
+  /** Live counters by badge key (0 hides the badge), with what they count for screen readers. */
+  private readonly badges = computed<Record<MenuBadge, { count: number; tone: BadgeTone; label: string }>>(() => ({
+    unreadNotifications: { count: this.notifications.unread(), tone: 'accent', label: 'إشعار غير مقروء' },
+    openComplaints: { count: this.counters.openComplaints(), tone: 'red', label: 'شكوى أو اقتراح مفتوح' },
+    pendingSpecialists: { count: this.counters.pendingSpecialists(), tone: 'amber', label: 'فني بانتظار المراجعة' },
   }));
 
-  protected badgeOf(item: MenuItem): string | null {
-    const n = item.badge ? this.badges()[item.badge] : 0;
-    return n > 0 ? (n > 99 ? '99+' : String(n)) : null;
+  constructor() {
+    this.counters.start(inject(DestroyRef));
+  }
+
+  protected badgeOf(item: MenuItem): { text: string; tone: BadgeTone; label: string } | null {
+    const b = item.badge ? this.badges()[item.badge] : null;
+    if (!b || b.count <= 0) return null;
+    return { text: b.count > 99 ? '99+' : String(b.count), tone: b.tone, label: `${b.count} ${b.label}` };
   }
 
   /**

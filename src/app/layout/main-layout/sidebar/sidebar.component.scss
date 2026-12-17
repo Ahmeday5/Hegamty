@@ -219,6 +219,8 @@
   background: var(--ac, #f59e0b);
   box-shadow: 0 0 0 2px var(--pr-d, #064a50);
 }
+.sbi-badge--amber, .sbi-dot--amber { background: #f59e0b; }
+.sbi-badge--red, .sbi-dot--red { background: #ef4444; }
 
 .sbi-arrow {
   opacity: 0;

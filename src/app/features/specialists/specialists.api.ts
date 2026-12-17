@@ -216,6 +216,13 @@ export class SpecialistsApi {
     });
   }
 
+  /** Join requests waiting for review in a country (`/admin/specialists/summary` → `pending`). */
+  pendingCount(countryId: string | null): Observable<number> {
+    return this.api
+      .get<{ pending?: number | null } | null>(`${ENDPOINT}/summary`, { params: { countryId }, context: withInlineHandling() })
+      .pipe(map((dto) => Math.max(0, Math.round(Number(dto?.pending) || 0))));
+  }
+
   byId(id: string): Observable<Specialist> {
     return this.api.get<SpecialistDto>(`${ENDPOINT}/${id}`, { context: withInlineHandling() }).pipe(map(toSpecialist));
   }
