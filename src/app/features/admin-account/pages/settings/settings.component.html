@@ -40,6 +40,7 @@
               </div>
             </div>
             <div class="panel__body">
+              @if (fieldErrors()['notificationTypes']; as e) { <div class="srv-err">{{ e }}</div> }
               @for (g of groups; track g.title) {
                 <div class="st-group">
                   <div class="st-group__head">
@@ -78,11 +79,10 @@
 
                 <div class="st-field">
                   <label class="form-label" for="st-country">الدولة الافتراضية</label>
-                  <select id="st-country" class="form-select" (change)="setCountry($any($event.target).value)">
-                    <option value="" [selected]="!d.defaultCountryId">كل الدول</option>
-                    @for (c of countries(); track c.id) { <option [value]="c.id" [selected]="c.id === d.defaultCountryId">{{ c.name }}</option> }
-                  </select>
+                  <app-select inputId="st-country" [options]="countryOptions.countries()" [value]="d.defaultCountryId" nullLabel="كل الدول"
+                    searchPlaceholder="ابحث باسم الدولة…" ariaLabel="الدولة الافتراضية" (valueChange)="setCountry($event)" />
                   <small>تُفتح لوحة التحكم على هذه الدولة في أي متصفح لم تختر فيه دولة من قبل.</small>
+                  @if (fieldErrors()['defaultCountryId']; as e) { <div class="srv-err">{{ e }}</div> }
                 </div>
               </div>
             </div>

@@ -174,6 +174,16 @@ export class BookingsApi {
     );
   }
 
+  /**
+   * Admin cancellation (`PUT /admin/bookings/{id}/cancel`) — only while pending
+   * or confirmed (409 otherwise). Answers with the updated booking.
+   */
+  cancel(id: string, reason: string): Observable<Booking> {
+    return this.api
+      .put<BookingDto>(`${ENDPOINT}/${id}/cancel`, { reason: reason.trim() || null }, { context: withInlineHandling() })
+      .pipe(map((dto) => this.toBooking(dto)));
+  }
+
   /** All bookings of one technician. */
   ofSpecialist(id: string): Observable<Booking[]> {
     return this.ofOwner('specialists', id);

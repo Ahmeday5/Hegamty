@@ -46,6 +46,7 @@
                     <button type="button" class="btn btn-ghost btn-sm" [disabled]="saving()" (click)="clearPhoto()">إزالة الصورة</button>
                   }
                   <small>JPG أو PNG بحد أقصى 5 ميجابايت</small>
+                  @if (profileFields()['photo']; as e) { <div class="srv-err">{{ e }}</div> }
                 </div>
               </div>
 
@@ -53,12 +54,12 @@
                 <div class="span-2">
                   <label class="form-label" for="pf-name">الاسم الكامل <span class="req">*</span></label>
                   <input id="pf-name" class="form-control" formControlName="fullName" autocomplete="name" [class.is-invalid]="invalid('fullName')" />
-                  <app-form-error [control]="form.controls.fullName" label="الاسم الكامل" />
+                  <app-form-error [control]="form.controls.fullName" label="الاسم الكامل" /> @if (profileFields()['fullName']; as e) { <div class="srv-err">{{ e }}</div> }
                 </div>
                 <div>
                   <label class="form-label" for="pf-phone">رقم الجوال</label>
                   <input id="pf-phone" class="form-control" dir="ltr" inputmode="tel" formControlName="phone" autocomplete="tel" [class.is-invalid]="invalid('phone')" />
-                  <app-form-error [control]="form.controls.phone" label="رقم الجوال" />
+                  <app-form-error [control]="form.controls.phone" label="رقم الجوال" /> @if (profileFields()['phone']; as e) { <div class="srv-err">{{ e }}</div> }
                 </div>
                 <div>
                   <label class="form-label" for="pf-email">البريد الإلكتروني</label>
@@ -90,18 +91,18 @@
                 <div class="span-2">
                   <label class="form-label" for="pw-current">كلمة المرور الحالية</label>
                   <input id="pw-current" type="password" class="form-control" dir="ltr" formControlName="currentPassword" autocomplete="current-password" />
-                  <app-form-error [control]="pwd.controls.currentPassword" label="كلمة المرور الحالية" />
+                  <app-form-error [control]="pwd.controls.currentPassword" label="كلمة المرور الحالية" /> @if (passwordFields()['currentPassword']; as e) { <div class="srv-err">{{ e }}</div> }
                 </div>
                 <div class="span-2">
                   <label class="form-label" for="pw-new">كلمة المرور الجديدة</label>
                   <input id="pw-new" type="password" class="form-control" dir="ltr" formControlName="newPassword" autocomplete="new-password" />
-                  <app-form-error [control]="pwd.controls.newPassword" label="كلمة المرور الجديدة" />
+                  <app-form-error [control]="pwd.controls.newPassword" label="كلمة المرور الجديدة" /> @if (passwordFields()['newPassword']; as e) { <div class="srv-err">{{ e }}</div> }
                   <small class="pf-hint">8 أحرف على الأقل، وتشمل حرفًا كبيرًا وحرفًا صغيرًا ورقمًا</small>
                 </div>
                 <div class="span-2">
                   <label class="form-label" for="pw-confirm">تأكيد كلمة المرور الجديدة</label>
                   <input id="pw-confirm" type="password" class="form-control" dir="ltr" formControlName="confirmPassword" autocomplete="new-password" />
-                  <app-form-error [control]="pwd.controls.confirmPassword" label="تأكيد كلمة المرور" />
+                  <app-form-error [control]="pwd.controls.confirmPassword" label="تأكيد كلمة المرور" /> @if (passwordFields()['confirmPassword']; as e) { <div class="srv-err">{{ e }}</div> }
                 </div>
               </form>
               <div class="pf-actions">

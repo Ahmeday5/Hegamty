@@ -7,8 +7,8 @@ import { OPEN_DURATION_LABEL } from '../services/service-catalog.models';
 /**
  * Bookings are placed in the app and take place either at the customer's
  * home (one of their saved addresses) or at the technician's place. The
- * dashboard only monitors them — the admin can neither confirm nor cancel a
- * booking. The price is paid to the technician directly, outside the platform.
+ * dashboard monitors them; the admin can cancel a pending or confirmed one
+ * (with a reason). The price is paid to the technician directly, outside the platform.
  */
 
 /** Where the session happens — wire values `AtClient` / `AtSpecialist`. */

@@ -16,13 +16,13 @@
         [disabled]="record.loading()" [class.is-spinning]="record.loading()" (click)="reload()">
         <app-icon name="refresh" [size]="16" />
       </button>
-      <button type="button" class="btn" (click)="sending.set(true)"><app-icon name="bell" [size]="16" /> إرسال إشعار</button>
-      @if (c.banned) {
-        <button type="button" class="btn btn-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="unlock" [size]="16" /> رفع الحظر</button>
-      } @else {
-        <button type="button" class="btn btn-danger-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="ban" [size]="16" /> حظر الحساب</button>
-      }
       @if (!c.deleted) {
+        <button type="button" class="btn" (click)="sending.set(true)"><app-icon name="bell" [size]="16" /> إرسال إشعار</button>
+        @if (c.banned) {
+          <button type="button" class="btn btn-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="unlock" [size]="16" /> رفع الحظر</button>
+        } @else {
+          <button type="button" class="btn btn-danger-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="ban" [size]="16" /> حظر الحساب</button>
+        }
         <button type="button" class="icon-btn icon-btn--outline icon-btn--red" data-tip="حذف الحساب" aria-label="حذف الحساب"
           [disabled]="deleting()" (click)="remove()">
           <app-icon name="trash" [size]="17" />
@@ -42,9 +42,11 @@
     <div class="banner banner--red fx">
       <app-icon name="ban" [size]="18" />
       <span>هذا الحساب محظور ولا يمكنه استخدام التطبيق أو إجراء الحجوزات.</span>
-      <div class="banner__actions">
-        <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="toggleBan()">رفع الحظر</button>
-      </div>
+      @if (!c.deleted) {
+        <div class="banner__actions">
+          <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="toggleBan()">رفع الحظر</button>
+        </div>
+      }
     </div>
   } @else if (!c.active) {
     <div class="banner banner--slate fx">

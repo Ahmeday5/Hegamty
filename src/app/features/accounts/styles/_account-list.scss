@@ -125,3 +125,37 @@
 
 @keyframes acc-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .icon-btn.is-spinning app-icon { animation-duration: 3s; } }
+
+/* "Deleted only" view toggle + notice (see deleted-accounts.ts). */
+.deleted-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1.5px solid var(--brd);
+  border-radius: 11px;
+  background: var(--white);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--txt2);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s, color 0.18s;
+  &:hover { border-color: var(--re); color: var(--re); }
+  &.is-on { border-color: var(--re); background: var(--re-l); color: var(--re); }
+}
+.deleted-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--re-l);
+  color: var(--re);
+  font-size: 13px;
+  span { flex: 1; }
+  strong { font-weight: 700; }
+}

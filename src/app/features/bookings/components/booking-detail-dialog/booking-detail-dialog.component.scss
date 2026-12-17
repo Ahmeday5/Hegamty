@@ -174,3 +174,14 @@
 }
 .bd-addr-skel { display: block; height: 72px; border-radius: 12px; }
 .bd-retry { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* ── Admin cancellation ── */
+.bd-cancel {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--brd);
+  > .btn { justify-self: start; }
+  &__actions { display: flex; justify-content: flex-end; gap: 8px; }
+}

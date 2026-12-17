@@ -7,7 +7,7 @@
         <span class="crumbs__current">بيانات الدعم</span>
       </nav>
       <h1 class="page-head__title">بيانات الدعم</h1>
-      <p class="page-head__sub">وسائل التواصل ومكان الدعم ومواعيد العمل كما تظهر للمستخدمين في التطبيق</p>
+      <p class="page-head__sub">وسائل التواصل ومكان الدعم ومواعيد العمل كما تظهر للمستخدمين في التطبيق — بيانات واحدة لكل الدول</p>
     </div>
     <div class="page-head__actions">
       <button type="button" class="icon-btn icon-btn--outline icon-btn--green" data-tip="تحديث" aria-label="إعادة تحميل البيانات"
@@ -17,96 +17,204 @@
     </div>
   </header>
 
-  <div class="panel fx si-panel" style="--d: 1">
-    @switch (state()) {
-      @case ('loading') {
-        <div class="si-skel" aria-hidden="true">
-          @for (r of [1, 2, 3, 4, 5, 6]; track r) { <span class="skel"></span> }
+  @switch (state()) {
+    @case ('loading') {
+      <div class="grid grid--main" aria-busy="true" aria-label="جارٍ التحميل">
+        <div class="si-col">
+          @for (card of [4, 4]; track $index) {
+            <div class="panel"><div class="panel__body si-skel">@for (r of [1, 2, 3, 4]; track r) { <span class="skel"></span> }</div></div>
+          }
         </div>
-      }
-      @case ('error') {
-        <div class="empty">
-          <span class="empty__icon"><app-icon name="alert" [size]="26" /></span>
-          <p class="empty__title">{{ loadError() }}</p>
-          <button type="button" class="btn btn-soft btn-sm" (click)="load()"><app-icon name="refresh" [size]="14" /> إعادة المحاولة</button>
-        </div>
-      }
-      @default {
+        <div class="panel"><div class="panel__body si-skel">@for (r of [1, 2, 3, 4, 5]; track r) { <span class="skel"></span> }</div></div>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="panel empty fx">
+        <span class="empty__icon empty__icon--red"><app-icon name="alert" [size]="26" /></span>
+        <p class="empty__title">{{ loadError() }}</p>
+        <button type="button" class="btn btn-soft btn-sm" (click)="load()"><app-icon name="refresh" [size]="14" /> إعادة المحاولة</button>
+      </div>
+    }
+
+    @default {
+      @let v = value();
+      @let c = completeness();
+      <form id="support-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         @if (serverError(); as err) {
-          <div class="si-alert" role="alert"><app-icon name="alert" [size]="16" /> <span>{{ err }}</span></div>
+          <div class="si-alert fx" role="alert"><app-icon name="alert" [size]="16" /> <span>{{ err }}</span></div>
         }
 
-        <form id="support-form" class="form-grid" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          <h2 class="si-title span-2"><app-icon name="phone" [size]="15" /> وسائل التواصل</h2>
+        <div class="grid grid--main si-layout">
+          <div class="si-col">
+            <!-- ── Contact channels ── -->
+            <section class="panel fx" style="--d: 1" aria-labelledby="si-contact-title">
+              <header class="panel__head si-head">
+                <span class="tile tile--sm tile--teal"><app-icon name="phone" [size]="16" /></span>
+                <div class="si-head__text">
+                  <h2 class="panel__title" id="si-contact-title">وسائل التواصل</h2>
+                  <p class="panel__sub">الأرقام والبريد الذي يتواصل عليه المستخدمون مع فريق الدعم</p>
+                </div>
+              </header>
+              <div class="panel__body">
+                <div class="form-grid">
+                  <div>
+                    <label class="form-label" for="si-phone">رقم الهاتف</label>
+                    <div class="input-icon">
+                      <app-icon class="input-icon__ico" name="phone" [size]="16" />
+                      <input id="si-phone" class="form-control" dir="ltr" formControlName="phone" inputmode="tel" autocomplete="tel"
+                        placeholder="+201000000000" [class.is-invalid]="invalid('phone') || !!fieldErrors()['phone']" />
+                    </div>
+                    <app-form-error [control]="form.controls.phone" label="رقم الهاتف" />
+                    @if (fieldErrors()['phone']; as e) { <div class="srv-err">{{ e }}</div> }
+                  </div>
 
-          <div>
-            <label class="form-label" for="si-phone">رقم الهاتف</label>
-            <input id="si-phone" class="form-control" dir="ltr" formControlName="phone" inputmode="tel" placeholder="+20 100 000 0000"
-              [class.is-invalid]="invalid('phone')" />
-            <app-form-error [control]="form.controls.phone" label="رقم الهاتف" />
-          </div>
+                  <div>
+                    <div class="si-label-row">
+                      <label class="form-label" for="si-wa">واتساب</label>
+                      @if (v.phone && v.phone !== v.whatsApp) {
+                        <button type="button" class="link-btn si-link" (click)="copyPhoneToWhatsApp()">نفس رقم الهاتف</button>
+                      }
+                    </div>
+                    <div class="input-icon">
+                      <app-icon class="input-icon__ico" name="message" [size]="16" />
+                      <input id="si-wa" class="form-control" dir="ltr" formControlName="whatsApp" inputmode="tel"
+                        placeholder="+201000000000" [class.is-invalid]="invalid('whatsApp') || !!fieldErrors()['whatsApp']" />
+                    </div>
+                    <app-form-error [control]="form.controls.whatsApp" label="رقم واتساب" />
+                    @if (fieldErrors()['whatsApp']; as e) { <div class="srv-err">{{ e }}</div> }
+                  </div>
 
-          <div>
-            <label class="form-label" for="si-wa">واتساب</label>
-            <input id="si-wa" class="form-control" dir="ltr" formControlName="whatsApp" inputmode="tel" placeholder="+20 100 000 0000"
-              [class.is-invalid]="invalid('whatsApp')" />
-            <app-form-error [control]="form.controls.whatsApp" label="رقم واتساب" />
-          </div>
+                  <div class="span-2">
+                    <label class="form-label" for="si-email">البريد الإلكتروني</label>
+                    <div class="input-icon">
+                      <app-icon class="input-icon__ico" name="mail" [size]="16" />
+                      <input id="si-email" class="form-control" dir="ltr" type="email" formControlName="email" autocomplete="email"
+                        placeholder="support@example.com" [class.is-invalid]="invalid('email') || !!fieldErrors()['email']" />
+                    </div>
+                    <app-form-error [control]="form.controls.email" label="البريد الإلكتروني" />
+                    @if (fieldErrors()['email']; as e) { <div class="srv-err">{{ e }}</div> }
+                  </div>
+                </div>
+                <p class="si-note"><app-icon name="alert" [size]="13" /> الأرقام بالأرقام فقط مع علامة + في البداية لكود الدولة، بدون مسافات أو شرطات.</p>
+              </div>
+            </section>
 
-          <div class="span-2">
-            <label class="form-label" for="si-email">البريد الإلكتروني</label>
-            <input id="si-email" class="form-control" dir="ltr" type="email" formControlName="email" placeholder="support@example.com"
-              [class.is-invalid]="invalid('email')" />
-            <app-form-error [control]="form.controls.email" label="البريد الإلكتروني" />
-          </div>
+            <!-- ── Location & hours ── -->
+            <section class="panel fx" style="--d: 2" aria-labelledby="si-place-title">
+              <header class="panel__head si-head">
+                <span class="tile tile--sm tile--purple"><app-icon name="map-pin" [size]="16" /></span>
+                <div class="si-head__text">
+                  <h2 class="panel__title" id="si-place-title">مكان الدعم ومواعيد العمل</h2>
+                  <p class="panel__sub">العنوان وموقعه على الخريطة، والأوقات التي يرد فيها فريق الدعم</p>
+                </div>
+              </header>
+              <div class="panel__body">
+                <div class="form-grid">
+                  <div class="span-2">
+                    <label class="form-label" for="si-address">مكان الدعم (العنوان)
+                      <span class="si-count">{{ v.address?.length ?? 0 }}/{{ textMax }}</span></label>
+                    <div class="input-icon">
+                      <app-icon class="input-icon__ico" name="map-pin" [size]="16" />
+                      <input id="si-address" class="form-control" formControlName="address" [maxlength]="textMax"
+                        placeholder="مثال: القاهرة، مدينة نصر، شارع مكرم عبيد" [class.is-invalid]="invalid('address') || !!fieldErrors()['address']" />
+                    </div>
+                    <app-form-error [control]="form.controls.address" label="مكان الدعم" />
+                    @if (fieldErrors()['address']; as e) { <div class="srv-err">{{ e }}</div> }
+                  </div>
 
-          <h2 class="si-title span-2"><app-icon name="map-pin" [size]="15" /> مكان الدعم ومواعيد العمل</h2>
+                  <div>
+                    <label class="form-label" for="si-lat">خط العرض <span class="si-opt">اختياري</span></label>
+                    <input id="si-lat" class="form-control" dir="ltr" type="number" step="any" formControlName="latitude" placeholder="30.0444"
+                      [class.is-invalid]="invalid('latitude') || !!fieldErrors()['latitude']" />
+                    <app-form-error [control]="form.controls.latitude" label="خط العرض" />
+                    @if (fieldErrors()['latitude']; as e) { <div class="srv-err">{{ e }}</div> }
+                  </div>
 
-          <div class="span-2">
-            <label class="form-label" for="si-address">مكان الدعم (العنوان)</label>
-            <input id="si-address" class="form-control" formControlName="address" [maxlength]="textMax"
-              placeholder="مثال: القاهرة، مدينة نصر، شارع مكرم عبيد" [class.is-invalid]="invalid('address')" />
-            <app-form-error [control]="form.controls.address" label="مكان الدعم" />
-          </div>
+                  <div>
+                    <label class="form-label" for="si-lng">خط الطول <span class="si-opt">اختياري</span></label>
+                    <input id="si-lng" class="form-control" dir="ltr" type="number" step="any" formControlName="longitude" placeholder="31.2357"
+                      [class.is-invalid]="invalid('longitude') || !!fieldErrors()['longitude']" />
+                    <app-form-error [control]="form.controls.longitude" label="خط الطول" />
+                    @if (fieldErrors()['longitude']; as e) { <div class="srv-err">{{ e }}</div> }
+                  </div>
 
-          <div>
-            <label class="form-label" for="si-lat">خط العرض (اختياري)</label>
-            <input id="si-lat" class="form-control" dir="ltr" type="number" step="any" formControlName="latitude" placeholder="30.0444"
-              [class.is-invalid]="invalid('latitude')" />
-            <app-form-error [control]="form.controls.latitude" label="خط العرض" />
-          </div>
+                  <div class="span-2 si-map-row">
+                    <small class="si-note si-note--inline">انسخ الإحداثيات من خرائط Google (اضغط مطوّلًا على المكان) — خط العرض أولًا ثم خط الطول.</small>
+                    @if (mapLink(); as link) {
+                      <a class="btn btn-soft btn-sm" [href]="link" target="_blank" rel="noopener noreferrer">
+                        <app-icon name="arrow-up-right" [size]="13" /> عرض على الخريطة
+                      </a>
+                    }
+                  </div>
 
-          <div>
-            <label class="form-label" for="si-lng">خط الطول (اختياري)</label>
-            <input id="si-lng" class="form-control" dir="ltr" type="number" step="any" formControlName="longitude" placeholder="31.2357"
-              [class.is-invalid]="invalid('longitude')" />
-            <app-form-error [control]="form.controls.longitude" label="خط الطول" />
-          </div>
+                  <div class="span-2">
+                    <label class="form-label" for="si-hours">مواعيد العمل
+                      <span class="si-count">{{ v.workingHours?.length ?? 0 }}/{{ textMax }}</span></label>
+                    <div class="input-icon">
+                      <app-icon class="input-icon__ico" name="clock" [size]="16" />
+                      <input id="si-hours" class="form-control" formControlName="workingHours" [maxlength]="textMax"
+                        placeholder="مثال: يوميًا من 9 صباحًا حتى 10 مساءً عدا الجمعة"
+                        [class.is-invalid]="invalid('workingHours') || !!fieldErrors()['workingHours']" />
+                    </div>
+                    <app-form-error [control]="form.controls.workingHours" label="مواعيد العمل" />
+                    @if (fieldErrors()['workingHours']; as e) { <div class="srv-err">{{ e }}</div> }
+                  </div>
+                </div>
+              </div>
+            </section>
 
-          @if (mapLink(); as link) {
-            <div class="span-2">
-              <a class="btn btn-soft btn-sm" [href]="link" target="_blank" rel="noopener noreferrer">
-                <app-icon name="arrow-up-right" [size]="13" /> عرض الموقع على الخريطة
-              </a>
+            <!-- ── Save bar ── -->
+            <div class="si-actions" [class.is-dirty]="!form.pristine">
+              <span class="si-actions__state">
+                @if (!form.pristine) { <span class="si-dot" aria-hidden="true"></span> تغييرات غير محفوظة }
+                @else { <app-icon name="check-circle" [size]="15" /> كل التغييرات محفوظة }
+              </span>
+              <button type="button" class="btn btn-ghost" [disabled]="saving() || form.pristine" (click)="load()">تجاهل التغييرات</button>
+              <button type="submit" class="btn btn-pr" [disabled]="saving() || form.pristine">
+                @if (saving()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> جارٍ الحفظ… }
+                @else { <app-icon name="check" [size]="15" /> حفظ البيانات }
+              </button>
             </div>
-          }
-
-          <div class="span-2">
-            <label class="form-label" for="si-hours">مواعيد العمل</label>
-            <input id="si-hours" class="form-control" formControlName="workingHours" [maxlength]="textMax"
-              placeholder="مثال: يوميًا من 9 صباحًا حتى 10 مساءً عدا الجمعة" [class.is-invalid]="invalid('workingHours')" />
-            <app-form-error [control]="form.controls.workingHours" label="مواعيد العمل" />
           </div>
-        </form>
 
-        <div class="si-actions">
-          <button type="button" class="btn btn-ghost" [disabled]="saving() || form.pristine" (click)="load()">تجاهل التغييرات</button>
-          <button type="submit" form="support-form" class="btn btn-pr" [disabled]="saving() || form.pristine">
-            @if (saving()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> جارٍ الحفظ… }
-            @else { حفظ البيانات }
-          </button>
+          <!-- ── Live preview ── -->
+          <aside class="si-aside">
+            <section class="panel fx" style="--d: 3" aria-labelledby="si-preview-title">
+              <header class="panel__head">
+                <div>
+                  <h2 class="panel__title" id="si-preview-title">كما يظهر في التطبيق</h2>
+                  <p class="panel__sub">معاينة مباشرة لشاشة "تواصل معنا"</p>
+                </div>
+              </header>
+              <div class="panel__body">
+                <ul class="si-preview">
+                  <li [class.is-empty]="!v.phone"><span class="tile tile--sm tile--teal"><app-icon name="phone" [size]="15" /></span>
+                    <div><small>اتصل بنا</small><bdi dir="ltr">{{ v.phone || 'لم يُحدَّد' }}</bdi></div></li>
+                  <li [class.is-empty]="!v.whatsApp"><span class="tile tile--sm tile--green"><app-icon name="message" [size]="15" /></span>
+                    <div><small>واتساب</small><bdi dir="ltr">{{ v.whatsApp || 'لم يُحدَّد' }}</bdi></div></li>
+                  <li [class.is-empty]="!v.email"><span class="tile tile--sm tile--blue"><app-icon name="mail" [size]="15" /></span>
+                    <div><small>البريد الإلكتروني</small><bdi dir="ltr">{{ v.email || 'لم يُحدَّد' }}</bdi></div></li>
+                  <li [class.is-empty]="!v.address"><span class="tile tile--sm tile--purple"><app-icon name="map-pin" [size]="15" /></span>
+                    <div><small>مكان الدعم</small><span>{{ v.address || 'لم يُحدَّد' }}</span></div></li>
+                  <li [class.is-empty]="!v.workingHours"><span class="tile tile--sm tile--amber"><app-icon name="clock" [size]="15" /></span>
+                    <div><small>مواعيد العمل</small><span>{{ v.workingHours || 'لم يُحدَّد' }}</span></div></li>
+                </ul>
+
+                <div class="si-meter" [attr.aria-label]="'اكتمال البيانات ' + c.pct + '%'">
+                  <div class="si-meter__head"><strong>اكتمال البيانات</strong><span>{{ c.done }} من {{ c.total }}</span></div>
+                  <span class="si-meter__bar"><i [style.width.%]="c.pct" [class.is-full]="c.pct === 100"></i></span>
+                  <ul class="si-meter__list">
+                    @for (i of c.items; track i.label) {
+                      <li [class.is-done]="i.done"><app-icon [name]="i.done ? 'check-circle' : 'clock'" [size]="13" /> {{ i.label }}</li>
+                    }
+                  </ul>
+                </div>
+              </div>
+            </section>
+          </aside>
         </div>
-      }
+      </form>
     }
-  </div>
+  }
 </section>

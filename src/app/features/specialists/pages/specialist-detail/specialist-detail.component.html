@@ -16,16 +16,16 @@
         [disabled]="record.loading()" [class.is-spinning]="record.loading()" (click)="reload()">
         <app-icon name="refresh" [size]="16" />
       </button>
-      <button type="button" class="btn" (click)="sending.set(true)"><app-icon name="bell" [size]="16" /> إرسال إشعار</button>
-      @if (s.status === 'approved') {
-        <button type="button" class="btn" [disabled]="busy()" (click)="reject()"><app-icon name="x" [size]="16" /> إلغاء الاعتماد</button>
-      }
-      @if (s.banned) {
-        <button type="button" class="btn btn-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="unlock" [size]="16" /> رفع الحظر</button>
-      } @else {
-        <button type="button" class="btn btn-danger-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="ban" [size]="16" /> حظر الحساب</button>
-      }
       @if (!s.deleted) {
+        <button type="button" class="btn" (click)="sending.set(true)"><app-icon name="bell" [size]="16" /> إرسال إشعار</button>
+        @if (s.status === 'approved') {
+          <button type="button" class="btn" [disabled]="busy()" (click)="reject()"><app-icon name="x" [size]="16" /> إلغاء الاعتماد</button>
+        }
+        @if (s.banned) {
+          <button type="button" class="btn btn-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="unlock" [size]="16" /> رفع الحظر</button>
+        } @else {
+          <button type="button" class="btn btn-danger-soft" [disabled]="busy()" (click)="toggleBan()"><app-icon name="ban" [size]="16" /> حظر الحساب</button>
+        }
         <button type="button" class="icon-btn icon-btn--outline icon-btn--red" data-tip="حذف الحساب" aria-label="حذف الحساب"
           [disabled]="deleting()" (click)="remove()">
           <app-icon name="trash" [size]="17" />
@@ -45,12 +45,16 @@
     <div class="banner banner--red fx">
       <app-icon name="ban" [size]="18" />
       <span>هذا الحساب محظور ولا يمكنه استخدام التطبيق أو استقبال الطلبات.</span>
-      <div class="banner__actions">
-        <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="toggleBan()">رفع الحظر</button>
-      </div>
+      @if (!s.deleted) {
+        <div class="banner__actions">
+          <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="toggleBan()">رفع الحظر</button>
+        </div>
+      }
     </div>
   }
-  @if (s.status === 'pending') {
+  @if (s.deleted) {
+    <!-- Review actions don't apply to a deleted account. -->
+  } @else if (s.status === 'pending') {
     <div class="banner banner--amber fx">
       <app-icon name="user-plus" [size]="18" />
       <span>طلب انضمام جديد بانتظار المراجعة — راجع البيانات والمستندات ثم اعتمد الفني أو ارفض الطلب.</span>

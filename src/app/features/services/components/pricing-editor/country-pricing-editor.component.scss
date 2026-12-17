@@ -48,12 +48,7 @@
   app-icon { flex-shrink: 0; margin-top: 2px; }
 }
 
-.cpe__select {
-  position: relative;
-  .cpe__select-flag { position: absolute; top: 50%; inset-inline-start: 10px; translate: 0 -50%; pointer-events: none; z-index: 1; }
-  select { background-color: var(--white); }
-  select.has-flag { padding-inline-start: 40px; }
-}
+.cpe__select { --bg2: var(--white); }
 
 .cpe__block-err {
   display: flex;

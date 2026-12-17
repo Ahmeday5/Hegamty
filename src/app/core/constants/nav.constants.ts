@@ -14,36 +14,39 @@ export const NAV_SECTIONS: MenuSection[] = [
     items: [{ id: 'dashboard', label: 'لوحة التحكم', route: '/dashboard', icon: 'grid' }],
   },
   {
-    label: 'العمليات',
+    // What the admin follows every day: live operations and what users ask for.
+    label: 'المتابعة اليومية',
     items: [
       { id: 'bookings', label: 'الحجوزات', route: '/bookings', icon: 'calendar' },
+      { id: 'complaints', label: 'الشكاوى والاقتراحات', route: '/support/complaints', icon: 'inbox' },
+      { id: 'notifications', label: 'الإشعارات', route: '/notifications', icon: 'bell', badge: 'unreadNotifications' },
       { id: 'reviews', label: 'التقييمات', route: '/reviews', icon: 'star' },
-      { id: 'services', label: 'الخدمات', route: '/services', icon: 'droplet' },
-      { id: 'categories', label: 'اقسام الخدمات', route: '/service-categories', icon: 'filter' },
-      { id: 'packages', label: 'باقات الفنيين', route: '/packages', icon: 'award' },
     ],
   },
   {
-    label: 'إدارة الحسابات',
+    // Technicians first: they're the ones waiting for review / approval.
+    label: 'الحسابات',
     items: [
-      { id: 'customers', label: 'العملاء', route: '/customers', icon: 'users' },
       { id: 'technicians', label: 'الفنيون', route: '/technicians', icon: 'stethoscope' },
+      { id: 'customers', label: 'العملاء', route: '/customers', icon: 'users' },
       { id: 'drivers', label: 'السائقون', route: '/drivers', icon: 'car' },
+    ],
+  },
+  {
+    // Set up once, edited occasionally — general to specific.
+    label: 'الكتالوج والاشتراكات',
+    items: [
+      { id: 'categories', label: 'أقسام الخدمات', route: '/service-categories', icon: 'filter' },
+      { id: 'services', label: 'الخدمات', route: '/services', icon: 'droplet' },
+      { id: 'packages', label: 'باقات الفنيين', route: '/packages', icon: 'award' },
     ],
   },
   {
     label: 'محتوى التطبيق',
     items: [
+      { id: 'support-info', label: 'بيانات الدعم', route: '/support/info', icon: 'phone' },
       { id: 'about-us', label: 'من نحن', route: '/content/about-us', icon: 'heart' },
       { id: 'privacy-policy', label: 'سياسة الخصوصية', route: '/content/privacy-policy', icon: 'shield' },
-    ],
-  },
-  {
-    label: 'الدعم',
-    items: [
-      { id: 'notifications', label: 'الإشعارات', route: '/notifications', icon: 'bell' },
-      { id: 'complaints', label: 'الشكاوى والاقتراحات', route: '/support/complaints', icon: 'inbox' },
-      { id: 'support-info', label: 'بيانات الدعم', route: '/support/info', icon: 'phone' },
     ],
   },
   {

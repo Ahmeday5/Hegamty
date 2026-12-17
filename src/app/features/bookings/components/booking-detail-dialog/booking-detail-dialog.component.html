@@ -21,6 +21,27 @@
         </span>
       </div>
 
+      @if (cancellable()) {
+        <div class="bd-cancel">
+          @if (!cancelOpen()) {
+            <button type="button" class="btn btn-danger-soft btn-sm" (click)="startCancel()"><app-icon name="ban" [size]="14" /> إلغاء الحجز</button>
+          } @else {
+            <label class="form-label" for="bd-reason">سبب الإلغاء</label>
+            <textarea id="bd-reason" class="form-control" rows="2" maxlength="500" [disabled]="cancelling()"
+              [ngModel]="cancelReason()" (ngModelChange)="cancelReason.set($event)" placeholder="مثال: طلب العميل"></textarea>
+            @if (cancelFieldError(); as e) { <div class="srv-err">{{ e }}</div> }
+            @if (cancelError(); as e) { <div class="srv-err" role="alert">{{ e }}</div> }
+            <p class="bd-hint"><app-icon name="alert" [size]="13" /> يُبلَّغ العميل والفني (والسائق إن وُجد) بالإلغاء، ولا يمكن التراجع عنه.</p>
+            <div class="bd-cancel__actions">
+              <button type="button" class="btn btn-ghost btn-sm" [disabled]="cancelling()" (click)="cancelOpen.set(false)">تراجع</button>
+              <button type="button" class="btn btn-danger btn-sm" [disabled]="cancelling()" (click)="confirmCancel()">
+                @if (cancelling()) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> جارٍ الإلغاء… } @else { تأكيد الإلغاء }
+              </button>
+            </div>
+          }
+        </div>
+      }
+
       <!-- ── Services ── -->
       <section class="bd-section">
         <h3 class="bd-section__title">الخدمات المطلوبة</h3>

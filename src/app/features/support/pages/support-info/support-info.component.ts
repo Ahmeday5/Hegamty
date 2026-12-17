@@ -6,7 +6,7 @@ import { IconComponent } from '../../../../shared/components/icon/icon.component
 import { FormErrorComponent } from '../../../../shared/components/form-error/form-error.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/api-response.model';
-import { apiErrorToMessage } from '../../../../core/utils/api-error.util';
+import { apiErrorToMessage, apiFieldErrors } from '../../../../core/utils/api-error.util';
 import { mapsUrl } from '../../../accounts/account-profile';
 import { SupportApi } from '../../support.api';
 import { SupportInfo } from '../../support.models';
@@ -37,10 +37,13 @@ export class SupportInfoComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly serverError = signal<string | null>(null);
+  /** Backend `errors`, shown under their fields. */
+  protected readonly fieldErrors = signal<Record<string, string>>({});
 
   protected readonly form = this.fb.nonNullable.group({
-    phone: ['', [Validators.maxLength(30), Validators.pattern(/^[+0-9\s()-]*$/)]],
-    whatsApp: ['', [Validators.maxLength(30), Validators.pattern(/^[+0-9\s()-]*$/)]],
+    // Backend rule: digits only, with an optional leading "+".
+    phone: ['', [Validators.maxLength(30), Validators.pattern(/^\+?[0-9]*$/)]],
+    whatsApp: ['', [Validators.maxLength(30), Validators.pattern(/^\+?[0-9]*$/)]],
     email: ['', [Validators.email, Validators.maxLength(120)]],
     address: ['', Validators.maxLength(TEXT_MAX)],
     workingHours: ['', Validators.maxLength(TEXT_MAX)],
@@ -48,7 +51,23 @@ export class SupportInfoComponent {
     longitude: this.fb.control<number | null>(null, [Validators.min(-180), Validators.max(180)]),
   });
 
-  private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  protected readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+
+  /** What users will see filled in the app — drives the completeness meter. */
+  protected readonly completeness = computed(() => {
+    const v = this.value();
+    const has = (x: unknown) => typeof x === 'string' ? !!x.trim() : x !== null && x !== undefined;
+    const items = [
+      { label: 'رقم الهاتف', done: has(v.phone) },
+      { label: 'واتساب', done: has(v.whatsApp) },
+      { label: 'البريد الإلكتروني', done: has(v.email) },
+      { label: 'مكان الدعم', done: has(v.address) },
+      { label: 'الموقع على الخريطة', done: has(v.latitude) && has(v.longitude) },
+      { label: 'مواعيد العمل', done: has(v.workingHours) },
+    ];
+    const done = items.filter((i) => i.done).length;
+    return { items, done, total: items.length, pct: Math.round((done / items.length) * 100) };
+  });
 
   /** Map link for the entered point, when both coordinates are valid. */
   protected readonly mapLink = computed(() => {
@@ -81,6 +100,14 @@ export class SupportInfoComponent {
       });
   }
 
+  /** Most offices use one number for both. */
+  protected copyPhoneToWhatsApp(): void {
+    const phone = this.form.controls.phone.value.trim();
+    if (!phone) return;
+    this.form.controls.whatsApp.setValue(phone);
+    this.form.controls.whatsApp.markAsDirty();
+  }
+
   protected invalid(name: keyof typeof this.form.controls): boolean {
     const c = this.form.controls[name];
     return c.invalid && c.touched;
@@ -89,6 +116,7 @@ export class SupportInfoComponent {
   protected submit(): void {
     if (this.saving()) return;
     this.serverError.set(null);
+    this.fieldErrors.set({});
     const v = this.form.getRawValue();
     // A map point needs both coordinates.
     const oneCoord = (v.latitude === null) !== (v.longitude === null);
@@ -120,7 +148,8 @@ export class SupportInfoComponent {
         },
         error: (err: ApiError) => {
           this.saving.set(false);
-          this.serverError.set(apiErrorToMessage(err, 'تعذّر حفظ بيانات الدعم'));
+          this.serverError.set(apiErrorToMessage(err, 'تعذّر حفظ بيانات الدعم', { withFields: false }));
+          this.fieldErrors.set(apiFieldErrors(err));
         },
       });
   }

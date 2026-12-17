@@ -1,3 +1,6 @@
+import { SelectComponent } from '../../../../shared/components/select/select.component';
+import { toSectionOption } from '../../services.models';
+import { CountryOptionsService } from '../../../countries/country-options.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -51,6 +54,7 @@ const filterKey = (f: CatalogFilter) => JSON.stringify(f);
   imports: [
     RouterLink,
     IconComponent,
+    SelectComponent,
     KpiCardComponent,
     PaginationComponent,
     CountryFlagComponent,
@@ -131,6 +135,9 @@ export class ServicesPageComponent {
     const picked = this.sectionId();
     return all.filter((s) => s.id === picked || s.countries.some((c) => c.id === countryId));
   });
+
+  protected readonly sectionOptions = computed(() => this.sections().map(toSectionOption));
+  protected readonly countryOptions = inject(CountryOptionsService);
 
   /** Governorate filter options — the scoped country's divisions. */
   protected readonly governorates = computed(() => this.scopedCountry()?.governorates ?? []);
@@ -242,12 +249,12 @@ export class ServicesPageComponent {
 
   // ── filters & paging ──
 
-  protected setSection(value: string): void {
-    this.sectionId.set(value || null);
+  protected setSection(value: string | number | null): void {
+    this.sectionId.set(value === null || value === '' ? null : String(value));
   }
 
-  protected setGovernorate(value: string): void {
-    this.governorateId.set(value || null);
+  protected setGovernorate(value: string | number | null): void {
+    this.governorateId.set(value === null || value === '' ? null : String(value));
   }
 
   protected goToPage(index: number): void {

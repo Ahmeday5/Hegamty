@@ -60,6 +60,8 @@ export interface ClientFilter extends AccountLocationFilter {
    * `true` = banned only, `false` = not banned only.
    */
   banned: boolean | null;
+  /** Include soft-deleted accounts (`IncludeDeleted`). */
+  deletedOnly: boolean;
 }
 
 export const NO_CLIENT_FILTER: ClientFilter = {
@@ -69,6 +71,7 @@ export const NO_CLIENT_FILTER: ClientFilter = {
   banned: null,
   countryId: null,
   governorateId: null,
+  deletedOnly: false,
 };
 
 export interface ClientCounts {

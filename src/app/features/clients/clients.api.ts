@@ -6,7 +6,8 @@ import { asList, asPaged, fetchAllPages } from '../../core/utils/api-list.util';
 import { resolveAssetUrl } from '../../core/utils/asset-url.util';
 import { parseApiDate } from '../../core/utils/api-date.util';
 import { Page, PageRequest, toPageMeta } from '../../core/models/page.model';
-import { ANY_LOCATION, AccountLocationFilter } from '../accounts/account-profile';
+import { ANY_LOCATION, AccountLocationFilter, CountsScope } from '../accounts/account-profile';
+import { deletedAwareCounts, deletedListParams } from '../accounts/deleted-accounts';
 import { locationParams, toGender, toGeoPoint, toPlace } from '../accounts/account-wire';
 import { Client, ClientAddress, ClientCounts, ClientFilter } from './clients.models';
 
@@ -115,15 +116,16 @@ export function toAddress(dto: ClientAddressDto): ClientAddress {
   };
 }
 
-/** `banned` isn't a server param — it's applied by the store. */
-function toParams(filter: Omit<ClientFilter, 'banned'>, page: PageRequest): Record<string, unknown> {
+function toParams(filter: ClientFilter, page: PageRequest): Record<string, unknown> {
   return {
     PageIndex: page.pageIndex,
     PageSize: page.pageSize,
     name: filter.name,
     phone: filter.phone,
     isActive: filter.active,
+    isBanned: filter.banned,
     ...locationParams(filter),
+    ...deletedListParams(filter.deletedOnly),
   };
 }
 
@@ -136,7 +138,7 @@ function toParams(filter: Omit<ClientFilter, 'banned'>, page: PageRequest): Reco
 export class ClientsApi {
   private readonly api = inject(ApiService);
 
-  list(filter: Omit<ClientFilter, 'banned'>, page: PageRequest): Observable<Page<Client>> {
+  list(filter: ClientFilter, page: PageRequest): Observable<Page<Client>> {
     return this.api.get<unknown>(ENDPOINT, { params: toParams(filter, page), context: withInlineHandling() }).pipe(
       map((res) => {
         const paged = asPaged<ClientDto>(res);
@@ -146,7 +148,7 @@ export class ClientsApi {
   }
 
   /** Every page for the filters, drained (exports). */
-  listAll(filter: Omit<ClientFilter, 'banned'>): Observable<Client[]> {
+  listAll(filter: ClientFilter): Observable<Client[]> {
     return fetchAllPages((pageIndex, pageSize) =>
       this.api
         .get<unknown>(ENDPOINT, { params: toParams(filter, { pageIndex, pageSize }), context: withInlineHandling() })
@@ -155,9 +157,13 @@ export class ClientsApi {
   }
 
   /** Totals within a residence area (`/admin/clients/summary`). */
-  counts(location: AccountLocationFilter = ANY_LOCATION): Observable<ClientCounts> {
+  counts(scope: CountsScope = { ...ANY_LOCATION, deletedOnly: false }): Observable<ClientCounts> {
+    return deletedAwareCounts(scope.deletedOnly, (extra) => this.summary({ ...locationParams(scope), ...extra }));
+  }
+
+  private summary(params: Record<string, unknown>): Observable<ClientCounts> {
     return this.api
-      .get<ClientSummaryDto | null>(`${ENDPOINT}/summary`, { params: locationParams(location), context: withInlineHandling() })
+      .get<ClientSummaryDto | null>(`${ENDPOINT}/summary`, { params, context: withInlineHandling() })
       .pipe(
         map((dto) => ({
           all: n0(dto?.total),
@@ -181,17 +187,18 @@ export class ClientsApi {
       .pipe(map((res) => asList<ClientAddressDto>(res).map(toAddress)));
   }
 
-  ban(id: string): Observable<void> {
+  ban(id: string): Observable<Client | null> {
     return this.act(id, 'ban');
   }
 
-  unban(id: string): Observable<void> {
+  unban(id: string): Observable<Client | null> {
     return this.act(id, 'unban');
   }
 
-  private act(id: string, action: 'ban' | 'unban'): Observable<void> {
+  /** The backend answers with the updated record; `null` if it sent none. */
+  private act(id: string, action: 'ban' | 'unban'): Observable<Client | null> {
     return this.api
-      .post<unknown>(`${ENDPOINT}/${id}/${action}`, null, { context: withInlineHandling() })
-      .pipe(map(() => undefined));
+      .post<ClientDto | null>(`${ENDPOINT}/${id}/${action}`, null, { context: withInlineHandling() })
+      .pipe(map((dto) => (dto && typeof dto === 'object' && 'id' in dto ? toClient(dto) : null)));
   }
 }

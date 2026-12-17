@@ -1,22 +1,68 @@
-.si-panel { max-width: 860px; }
+// Layout: form cards (main column) + sticky live preview (side column).
 
-.si-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 6px 0 0;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--txt);
+.si-layout { align-items: start; margin-bottom: 0; }
+.si-col { display: grid; gap: 14px; min-width: 0; }
+.si-aside { position: sticky; top: 84px; min-width: 0; }
+
+@media (max-width: 1100px) {
+  .si-layout { grid-template-columns: minmax(0, 1fr); }
+  .si-aside { position: static; }
 }
 
+// ── Card header ──
+.si-head {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--brd);
+  &__text { min-width: 0; }
+}
+.panel__body { padding: 18px; }
+
+.si-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.si-link { font-size: 11.5px; }
+.si-count { margin-inline-start: 6px; font-size: 11px; font-weight: 500; color: var(--txt3); }
+.si-opt {
+  margin-inline-start: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg3);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--txt3);
+}
+
+.si-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 14px 0 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--txt3);
+  &--inline { margin: 0; flex: 1; }
+}
+
+.si-map-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: -4px;
+}
+
+// ── Alerts & save bar ──
 .si-alert {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 14px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
   background: var(--re-l);
   color: var(--re);
   font-size: 13px;
@@ -24,17 +70,110 @@
 }
 
 .si-actions {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 8px;
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--brd);
+  padding: 12px 16px;
+  border: 1px solid var(--brd);
+  border-radius: var(--rl);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s, box-shadow 0.2s;
+
+  &.is-dirty { border-color: #f5c98a; box-shadow: 0 10px 28px -14px rgba(180, 83, 9, 0.45); }
+
+  &__state {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-inline-end: auto;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--txt3);
+    .is-dirty & { color: #b45309; }
+  }
+}
+.si-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.18);
 }
 
+// ── Preview ──
+.si-preview {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    background: #f7fafa;
+    border: 1px solid var(--brd);
+    transition: opacity 0.2s;
+    &.is-empty { opacity: 0.55; }
+  }
+  div { display: grid; min-width: 0; }
+  small { font-size: 11px; color: var(--txt3); }
+  bdi,
+  span:not(.tile) {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--txt);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  bdi { text-align: start; }
+}
+
+.si-meter {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--brd);
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    strong { font-size: 12.5px; color: var(--txt); }
+    span { font-size: 12px; font-weight: 600; color: var(--txt3); }
+  }
+  &__bar {
+    display: block;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--bg3);
+    overflow: hidden;
+    i { display: block; height: 100%; border-radius: inherit; background: #f59e0b; transition: width 0.3s; }
+    i.is-full { background: var(--pr); }
+  }
+  &__list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    li { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--txt3); }
+    li.is-done { color: #15803d; }
+  }
+}
+
+// ── Loading ──
 .si-skel {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-  .skel { height: 40px; width: 100%; border-radius: 10px; }
+  gap: 12px;
+  .skel { display: block; width: 100%; height: 40px; border-radius: 10px; }
 }

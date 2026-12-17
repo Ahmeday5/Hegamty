@@ -3,11 +3,12 @@ import { Observable, map } from 'rxjs';
 import { PageRequest } from '../../core/models/page.model';
 import { PagedQuery } from '../../core/utils/paged-query';
 import { ScopedCounts } from '../../core/utils/scoped-counts';
-import { AccountLocationFilter, locationKey } from '../accounts/account-profile';
+import { CountsScope, countsScopeKey } from '../accounts/account-profile';
+import { DeletedOnlyPages, fetchAccountsPage, onlyDeletedIf } from '../accounts/deleted-accounts';
 import { DriversApi } from './drivers.api';
 import { Driver, DriverCounts, DriverFilter, NO_DRIVER_FILTER } from './drivers.models';
 
-const locationOf = ({ countryId, governorateId }: DriverFilter): AccountLocationFilter => ({ countryId, governorateId });
+const locationOf = ({ countryId, governorateId, deletedOnly }: DriverFilter): CountsScope => ({ countryId, governorateId, deletedOnly });
 
 /**
  * Drivers list state: one server page for the current filters plus the
@@ -20,13 +21,15 @@ export class DriversStore {
   private readonly api = inject(DriversApi);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly list = new PagedQuery<Driver, DriverFilter>((f, p) => this.api.list(f, p), {
+  private readonly deletedPages = new DeletedOnlyPages<Driver, DriverFilter>((f) => this.api.listAll(f));
+
+  private readonly list = new PagedQuery<Driver, DriverFilter>((f, p) => fetchAccountsPage(f, p, (ff, pp) => this.api.list(ff, pp), this.deletedPages), {
     initialFilter: NO_DRIVER_FILTER,
     errorMessage: 'تعذّر تحميل السائقين',
     destroyRef: this.destroyRef,
   });
 
-  private readonly totals = new ScopedCounts<DriverCounts, AccountLocationFilter>((loc) => this.api.counts(loc), locationKey, this.destroyRef);
+  private readonly totals = new ScopedCounts<DriverCounts, CountsScope>((loc) => this.api.counts(loc), countsScopeKey, this.destroyRef);
 
   readonly items = this.list.items;
   readonly page = this.list.page;
@@ -41,6 +44,7 @@ export class DriversStore {
   }
 
   reload(): void {
+    this.deletedPages.invalidate();
     this.list.reload();
     this.totals.refresh(locationOf(this.list.filter));
   }
@@ -52,15 +56,16 @@ export class DriversStore {
 
   /** Every driver matching the listed filters (for export). */
   exportRows(): Observable<Driver[]> {
-    return this.api.listAll(this.list.filter);
+    const filter = this.list.filter;
+    return this.api.listAll(filter).pipe(map((rows) => onlyDeletedIf(filter.deletedOnly, rows)));
   }
 
   ban(d: Driver): Observable<Driver> {
-    return this.api.ban(d.id).pipe(map(() => this.apply({ ...d, banned: true })));
+    return this.api.ban(d.id).pipe(map((u) => this.apply({ ...(u ?? d), banned: true })));
   }
 
   unban(d: Driver): Observable<Driver> {
-    return this.api.unban(d.id).pipe(map(() => this.apply({ ...d, banned: false })));
+    return this.api.unban(d.id).pipe(map((u) => this.apply({ ...(u ?? d), banned: false })));
   }
 
   /** The row stays on the page (even if it no longer matches the ban filter); the totals move. */

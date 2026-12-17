@@ -19,8 +19,10 @@ import { IconComponent } from '../../../../shared/components/icon/icon.component
 import { formatNumber } from '../../../../shared/utils/format.util';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/api-response.model';
-import { apiErrorToMessage } from '../../../../core/utils/api-error.util';
+import { apiErrorToMessage, apiFieldErrors } from '../../../../core/utils/api-error.util';
 import { CountriesStore } from '../../../countries/countries.store';
+import { CountryOptionsService } from '../../../countries/country-options.service';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { PACKAGE_PERIODS, PACKAGE_TYPES, PACKAGE_TYPE_META, PERIOD_META, PackageDraft, PackageType, PeriodMeta, QUARTERS, TechPackage, durationMeta, periodOf } from '../../packages.models';
 import { PackagesStore } from '../../packages.store';
 
@@ -41,7 +43,7 @@ interface DurationOption extends PeriodMeta {
   selector: 'app-package-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ModalComponent, FormErrorComponent, IconComponent],
+  imports: [ReactiveFormsModule, SelectComponent, ModalComponent, FormErrorComponent, IconComponent],
   templateUrl: './package-form.component.html',
   styleUrl: './package-form.component.scss',
 })
@@ -65,10 +67,11 @@ export class PackageFormComponent {
   protected readonly quarters = QUARTERS;
   protected readonly types = PACKAGE_TYPES;
   protected readonly typeMeta = PACKAGE_TYPE_META;
-  protected readonly countries = this.countriesStore.all;
+  protected readonly countryOptions = inject(CountryOptionsService);
 
   protected readonly saving = signal(false);
   protected readonly serverError = signal<string | null>(null);
+  protected readonly fieldErrors = signal<Record<string, string>>({});
   protected readonly features = signal<string[]>([]);
   protected readonly featureDraft = signal('');
   protected readonly title = computed(() => (this.pkg() ? `تعديل "${this.pkg()!.name}"` : 'باقة جديدة'));
@@ -176,6 +179,7 @@ export class PackageFormComponent {
     if (this.saving()) return;
     this.addFeature();
     this.serverError.set(null);
+    this.fieldErrors.set({});
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -207,7 +211,18 @@ export class PackageFormComponent {
       },
       error: (err: ApiError) => {
         this.saving.set(false);
-        this.serverError.set(apiErrorToMessage(err, existing ? 'تعذّر حفظ التعديلات' : 'تعذّرت إضافة الباقة'));
+        const fields = apiFieldErrors(err);
+        this.fieldErrors.set(fields);
+        const message = apiErrorToMessage(err, existing ? 'تعذّر حفظ التعديلات' : 'تعذّرت إضافة الباقة', { withFields: false });
+        // Fields without a control here (type, duration, features …) stay in the alert.
+        const shownUnderFields = ['countryId', 'price', 'name', 'description'];
+        const elsewhere = Object.entries(fields)
+          .filter(([k]) => !shownUnderFields.includes(k))
+          .map(([, v]) => v);
+        // The message itself is skipped when it only repeats a field error.
+        const head = Object.values(fields).includes(message) ? [] : [message];
+        const parts = [...head, ...elsewhere].filter((m, i, all) => all.indexOf(m) === i);
+        this.serverError.set(parts.join(' — ') || null);
       },
     });
   }

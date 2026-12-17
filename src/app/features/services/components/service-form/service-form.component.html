@@ -14,12 +14,8 @@
 
     <div class="span-2">
       <label class="form-label" for="sf-section">القسم <span class="req">*</span></label>
-      <select id="sf-section" class="form-select" formControlName="sectionId" [class.is-invalid]="invalid('sectionId')">
-        <option value="" disabled>اختر القسم</option>
-        @for (s of sections(); track s.id) {
-          <option [value]="s.id">{{ s.name }}{{ s.active ? '' : ' (موقوف)' }}</option>
-        }
-      </select>
+      <app-select inputId="sf-section" formControlName="sectionId" [options]="sectionOptions()" placeholder="اختر القسم"
+        searchPlaceholder="ابحث باسم القسم…" ariaLabel="القسم" />
       <app-form-error [control]="form.controls.sectionId" label="القسم" />
       @if (!sections().length) { <small class="sf-hint">لا توجد أقسام بعد — أضف قسمًا أولًا من صفحة الأقسام.</small> }
       @else if (sectionGaps().length) {

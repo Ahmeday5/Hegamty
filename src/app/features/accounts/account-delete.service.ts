@@ -11,16 +11,28 @@ import { BusySet } from '../../core/utils/busy-set';
 /** Whose account — the path segment of `DELETE /admin/{owner}/{id}`. */
 export type AccountOwner = 'clients' | 'specialists' | 'drivers';
 
+/** What deleting does (backend contract, section 6). */
 const OWNER_META: Record<AccountOwner, { one: string; effect: string }> = {
-  clients: { one: 'العميل', effect: 'لن يتمكن من استخدام التطبيق، وتُلغى حجوزاته القادمة.' },
-  specialists: { one: 'الفني', effect: 'لن يظهر للعملاء، وتُلغى حجوزاته القادمة.' },
-  drivers: { one: 'السائق', effect: 'لن يستقبل رحلات جديدة.' },
+  clients: {
+    one: 'العميل',
+    effect: 'لن يتمكن من استخدام التطبيق، وستُلغى كل حجوزاته المفتوحة (بانتظار التأكيد أو المؤكدة) تلقائيًا ويُبلَّغ الفني بذلك.',
+  },
+  specialists: {
+    one: 'الفني',
+    effect: 'لن يظهر للعملاء، وستُلغى كل حجوزاته المفتوحة (بانتظار التأكيد أو المؤكدة) تلقائيًا ويُبلَّغ العملاء بذلك.',
+  },
+  drivers: {
+    one: 'السائق',
+    effect:
+      'لن يستقبل رحلات جديدة. جلسات العملاء التي كان سيوصّل الفني إليها لن تُلغى، بل تنتظر سائقًا آخر، أما الحجوزات التي طلبها السائق لنفسه فستُلغى.',
+  },
 };
 
 /**
  * Account deletion (confirmed) for the client / technician / driver pages.
- * The backend soft-deletes; when it refuses (e.g. a trip in progress) its
- * `message` is shown as-is.
+ * The backend soft-deletes (answers 204) and cancels open bookings itself;
+ * it refuses only while a trip is in progress (409), whose `message` is
+ * shown as-is.
  */
 @Injectable({ providedIn: 'root' })
 export class AccountDeleteService {
@@ -36,7 +48,7 @@ export class AccountDeleteService {
     const meta = OWNER_META[owner];
     const ok = await this.dialog.confirm({
       title: `حذف ${meta.one}`,
-      message: `سيتم حذف حساب "${name}" نهائيًا من التطبيق. ${meta.effect} لا يمكن التراجع عن هذا الإجراء.`,
+      message: `سيتم حذف حساب "${name}" من التطبيق. ${meta.effect} لا يمكن استرجاع الحساب بعد الحذف.`,
       confirmText: 'حذف الحساب',
       type: 'danger',
     });

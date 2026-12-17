@@ -2,13 +2,13 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { Page, PageRequest } from '../../core/models/page.model';
 import { PagedQuery } from '../../core/utils/paged-query';
-import { AccountLocationFilter, locationKey } from '../accounts/account-profile';
-import { BanFilteredPages, byBan } from '../accounts/ban-filtered-pages';
+import { CountsScope, countsScopeKey } from '../accounts/account-profile';
+import { DeletedOnlyPages, fetchAccountsPage, onlyDeletedIf } from '../accounts/deleted-accounts';
 import { ScopedCounts } from '../../core/utils/scoped-counts';
 import { SpecialistsApi } from './specialists.api';
 import { NO_SPECIALIST_FILTER, Specialist, SpecialistCounts, SpecialistFilter, SpecialistStatus } from './specialists.models';
 
-const locationOf = ({ countryId, governorateId }: SpecialistFilter): AccountLocationFilter => ({ countryId, governorateId });
+const locationOf = ({ countryId, governorateId, deletedOnly }: SpecialistFilter): CountsScope => ({ countryId, governorateId, deletedOnly });
 
 /**
  * Technicians list state: one server page for the current filters plus the
@@ -16,15 +16,14 @@ const locationOf = ({ countryId, governorateId }: SpecialistFilter): AccountLoca
  * Actions patch the listed row with their known outcome (the API answers
  * `data: null`) and return the updated record, so a detail page can apply it too.
  *
- * The API can't filter by ban state yet — with that filter on, pages come
- * from `BanFilteredPages` (browser-side filtering).
+ * Every filter is applied by the server, except "deleted only" (see `deleted-accounts.ts`).
  */
 @Injectable({ providedIn: 'root' })
 export class SpecialistsStore {
   private readonly api = inject(SpecialistsApi);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly banFiltered = new BanFilteredPages<Specialist, Omit<SpecialistFilter, 'banned'>>((f) => this.api.listAll(f));
+  private readonly deletedPages = new DeletedOnlyPages<Specialist, SpecialistFilter>((f) => this.api.listAll(f));
 
   private readonly list = new PagedQuery<Specialist, SpecialistFilter>((f, p) => this.fetch(f, p), {
     initialFilter: NO_SPECIALIST_FILTER,
@@ -32,7 +31,7 @@ export class SpecialistsStore {
     destroyRef: this.destroyRef,
   });
 
-  private readonly totals = new ScopedCounts<SpecialistCounts, AccountLocationFilter>((loc) => this.api.counts(loc), locationKey, this.destroyRef);
+  private readonly totals = new ScopedCounts<SpecialistCounts, CountsScope>((loc) => this.api.counts(loc), countsScopeKey, this.destroyRef);
 
   readonly items = this.list.items;
   readonly page = this.list.page;
@@ -48,7 +47,7 @@ export class SpecialistsStore {
   }
 
   reload(): void {
-    this.banFiltered.invalidate();
+    this.deletedPages.invalidate();
     this.list.reload();
     this.refreshCounts();
   }
@@ -64,35 +63,34 @@ export class SpecialistsStore {
 
   /** Every technician matching the listed filters (for export). */
   exportRows(): Observable<Specialist[]> {
-    const { banned, ...server } = this.list.filter;
-    return this.api.listAll(server).pipe(map((rows) => byBan(rows, banned)));
+    const filter = this.list.filter;
+    return this.api.listAll(filter).pipe(map((rows) => onlyDeletedIf(filter.deletedOnly, rows)));
   }
 
   approve(s: Specialist): Observable<Specialist> {
-    return this.api.approve(s.id).pipe(map(() => this.setStatus(s, 'approved')));
+    return this.api.approve(s.id).pipe(map((u) => this.setStatus(u ?? s, 'approved')));
   }
 
   reject(s: Specialist): Observable<Specialist> {
-    return this.api.reject(s.id).pipe(map(() => this.setStatus(s, 'rejected')));
+    return this.api.reject(s.id).pipe(map((u) => this.setStatus(u ?? s, 'rejected')));
   }
 
   ban(s: Specialist): Observable<Specialist> {
-    return this.api.ban(s.id).pipe(map(() => this.applyBan(s, true)));
+    return this.api.ban(s.id).pipe(map((u) => this.applyBan(u ?? s, true)));
   }
 
   unban(s: Specialist): Observable<Specialist> {
-    return this.api.unban(s.id).pipe(map(() => this.applyBan(s, false)));
+    return this.api.unban(s.id).pipe(map((u) => this.applyBan(u ?? s, false)));
   }
 
   private fetch(filter: SpecialistFilter, page: PageRequest): Observable<Page<Specialist>> {
-    const { banned, ...server } = filter;
-    return banned === null ? this.api.list(server, page) : this.banFiltered.page(server, banned, page);
+    return fetchAccountsPage(filter, page, (f, p) => this.api.list(f, p), this.deletedPages);
   }
 
   private applyBan(s: Specialist, banned: boolean): Specialist {
-    // Ban state changed → cached matches for the ban filter are stale.
-    this.banFiltered.invalidate();
-    return this.apply({ ...s, banned });
+    const next = this.apply({ ...s, banned });
+    this.refreshCounts();
+    return next;
   }
 
   private setStatus(s: Specialist, status: SpecialistStatus): Specialist {

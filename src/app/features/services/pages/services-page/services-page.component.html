@@ -41,21 +41,12 @@
         <app-icon name="search" [size]="17" />
         <input type="search" [value]="search()" (input)="search.set($any($event.target).value)" placeholder="ابحث باسم الخدمة أو الوصف…" aria-label="بحث في الخدمات" />
       </label>
-      <!-- Options render after the <select>, so selection is bound per option (a [value] on the select would be lost). -->
-      <select class="form-select select-sm" (change)="setSection($any($event.target).value)" aria-label="القسم">
-        <option value="" [selected]="!sectionId()">كل الأقسام</option>
-        @for (s of sections(); track s.id) {
-          <option [value]="s.id" [selected]="s.id === sectionId()">{{ s.name }}{{ s.active ? '' : ' (موقوف)' }}</option>
-        }
-      </select>
-      @if (scopedCountry()) {
-        <select class="form-select select-sm" (change)="setGovernorate($any($event.target).value)" [attr.aria-label]="divisionPlural()"
-          [disabled]="!governorates().length">
-          <option value="" [selected]="!governorateId()">كل ال{{ divisionPlural() }}</option>
-          @for (g of governorates(); track g.id) {
-            <option [value]="g.id" [selected]="g.id === governorateId()">{{ g.name }}</option>
-          }
-        </select>
+      <app-select size="sm" [block]="false" [options]="sectionOptions()" [value]="sectionId()" nullLabel="كل الأقسام"
+        searchPlaceholder="ابحث باسم القسم…" ariaLabel="القسم" (valueChange)="setSection($event)" />
+      @if (scopedCountry(); as sc) {
+        <app-select size="sm" [block]="false" [options]="countryOptions.governorates(sc.id)" [value]="governorateId()"
+          [nullLabel]="'كل ال' + divisionPlural()" [disabled]="!governorates().length" [ariaLabel]="divisionPlural()"
+          [searchPlaceholder]="'ابحث في ال' + divisionPlural() + '…'" (valueChange)="setGovernorate($event)" />
       }
       <div class="seg" role="tablist" aria-label="الحالة">
         @for (t of statusTabs; track t.id) {

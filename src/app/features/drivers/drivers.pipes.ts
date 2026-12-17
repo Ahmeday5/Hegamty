@@ -1,5 +1,5 @@
 import { Pipe, PipeTransform } from '@angular/core';
-import { DriverVehicle, vehicleColorLabel, vehicleSummary } from './drivers.models';
+import { DriverVehicle, vehicleColorLabel, vehicleSummary, vehicleTypeLabel } from './drivers.models';
 
 /** `{{ d.vehicle | vehicle }}` — "Toyota Corolla · أبيض". */
 @Pipe({ name: 'vehicle', standalone: true })
@@ -17,4 +17,12 @@ export class VehicleColorPipe implements PipeTransform {
   }
 }
 
-export const DRIVER_PIPES = [VehiclePipe, VehicleColorPipe] as const;
+/** `{{ d.vehicle.type | vehicleType }}` — "Car" → "سيارة". */
+@Pipe({ name: 'vehicleType', standalone: true })
+export class VehicleTypePipe implements PipeTransform {
+  transform(type: string | null | undefined): string {
+    return vehicleTypeLabel(type);
+  }
+}
+
+export const DRIVER_PIPES = [VehiclePipe, VehicleColorPipe, VehicleTypePipe] as const;

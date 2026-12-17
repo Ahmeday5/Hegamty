@@ -6,9 +6,11 @@ import { asList, asPaged, fetchAllPages } from '../../core/utils/api-list.util';
 import { resolveAssetUrl } from '../../core/utils/asset-url.util';
 import { parseApiDate } from '../../core/utils/api-date.util';
 import { Page, PageRequest, toPageMeta } from '../../core/models/page.model';
-import { ANY_LOCATION, AccountLocationFilter } from '../accounts/account-profile';
+import { ANY_LOCATION, AccountLocationFilter, CountsScope } from '../accounts/account-profile';
+import { deletedAwareCounts, deletedListParams } from '../accounts/deleted-accounts';
 import { locationParams, toGender, toGeoPoint, toPlace } from '../accounts/account-wire';
 import {
+  NO_SPECIALIST_FILTER,
   SPECIALIST_STATUSES,
   Specialist,
   SpecialistCounts,
@@ -150,15 +152,16 @@ function toService(dto: SpecialistServiceDto): SpecialistService {
   };
 }
 
-/** `banned` isn't a server param — it's applied by the store. */
-function toParams(filter: Omit<SpecialistFilter, 'banned'>, page: PageRequest): Record<string, unknown> {
+function toParams(filter: SpecialistFilter, page: PageRequest): Record<string, unknown> {
   return {
     PageIndex: page.pageIndex,
     PageSize: page.pageSize,
     name: filter.name,
     phone: filter.phone,
     status: filter.status ? STATUS_TO_WIRE[filter.status] : null,
+    isBanned: filter.banned,
     ...locationParams(filter),
+    ...deletedListParams(filter.deletedOnly),
   };
 }
 
@@ -172,7 +175,7 @@ function toParams(filter: Omit<SpecialistFilter, 'banned'>, page: PageRequest): 
 export class SpecialistsApi {
   private readonly api = inject(ApiService);
 
-  list(filter: Omit<SpecialistFilter, 'banned'>, page: PageRequest): Observable<Page<Specialist>> {
+  list(filter: SpecialistFilter, page: PageRequest): Observable<Page<Specialist>> {
     return this.api.get<unknown>(ENDPOINT, { params: toParams(filter, page), context: withInlineHandling() }).pipe(
       map((res) => {
         const paged = asPaged<SpecialistDto>(res);
@@ -182,7 +185,7 @@ export class SpecialistsApi {
   }
 
   /** Every page for the filters, drained (exports). */
-  listAll(filter: Omit<SpecialistFilter, 'banned'>): Observable<Specialist[]> {
+  listAll(filter: SpecialistFilter): Observable<Specialist[]> {
     return fetchAllPages((pageIndex, pageSize) =>
       this.api
         .get<unknown>(ENDPOINT, { params: toParams(filter, { pageIndex, pageSize }), context: withInlineHandling() })
@@ -191,11 +194,19 @@ export class SpecialistsApi {
   }
 
   /** Totals per review status within a work area — one single-row page each, read from `count`. */
-  counts(location: AccountLocationFilter = ANY_LOCATION): Observable<SpecialistCounts> {
+  counts(scope: CountsScope = { ...ANY_LOCATION, deletedOnly: false }): Observable<SpecialistCounts> {
+    return deletedAwareCounts(scope.deletedOnly, (extra) => this.statusCounts(scope, extra));
+  }
+
+  /** One single-row page per status, read from `count`. */
+  private statusCounts(location: AccountLocationFilter, extra: Record<string, unknown>): Observable<SpecialistCounts> {
     const countOf = (status: SpecialistStatus | null) =>
       this.api
         .get<unknown>(ENDPOINT, {
-          params: toParams({ name: null, phone: null, status, ...location }, { pageIndex: 1, pageSize: 1 }),
+          params: {
+            ...toParams({ ...NO_SPECIALIST_FILTER, status, countryId: location.countryId, governorateId: location.governorateId }, { pageIndex: 1, pageSize: 1 }),
+            ...extra,
+          },
           context: withInlineHandling(),
         })
         .pipe(map((res) => asPaged<SpecialistDto>(res).count));
@@ -215,25 +226,26 @@ export class SpecialistsApi {
       .pipe(map((res) => asList<SpecialistServiceDto>(res).map(toService)));
   }
 
-  approve(id: string): Observable<void> {
+  approve(id: string): Observable<Specialist | null> {
     return this.act(id, 'approve');
   }
 
-  reject(id: string): Observable<void> {
+  reject(id: string): Observable<Specialist | null> {
     return this.act(id, 'reject');
   }
 
-  ban(id: string): Observable<void> {
+  ban(id: string): Observable<Specialist | null> {
     return this.act(id, 'ban');
   }
 
-  unban(id: string): Observable<void> {
+  unban(id: string): Observable<Specialist | null> {
     return this.act(id, 'unban');
   }
 
-  private act(id: string, action: SpecialistAction): Observable<void> {
+  /** The backend answers with the updated record; `null` if it sent none. */
+  private act(id: string, action: SpecialistAction): Observable<Specialist | null> {
     return this.api
-      .post<unknown>(`${ENDPOINT}/${id}/${action}`, null, { context: withInlineHandling() })
-      .pipe(map(() => undefined));
+      .post<SpecialistDto | null>(`${ENDPOINT}/${id}/${action}`, null, { context: withInlineHandling() })
+      .pipe(map((dto) => (dto && typeof dto === 'object' && 'id' in dto ? toSpecialist(dto) : null)));
   }
 }

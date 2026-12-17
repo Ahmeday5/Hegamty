@@ -46,6 +46,14 @@ export const ANY_LOCATION: AccountLocationFilter = { countryId: null, governorat
 
 export const locationKey = (f: AccountLocationFilter): string => `${f.countryId ?? ''}|${f.governorateId ?? ''}`;
 
+/** What account totals are counted over: an area, and live vs. deleted accounts. */
+export interface CountsScope extends AccountLocationFilter {
+  /** Count the soft-deleted accounts only (see `deleted-accounts.ts`). */
+  deletedOnly: boolean;
+}
+
+export const countsScopeKey = (s: CountsScope): string => `${locationKey(s)}|${s.deletedOnly ? 'd' : ''}`;
+
 export function mapsUrl(p: GeoPoint): string {
   return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
 }

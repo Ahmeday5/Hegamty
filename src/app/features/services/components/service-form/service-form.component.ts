@@ -1,3 +1,5 @@
+import { SelectComponent } from '../../../../shared/components/select/select.component';
+import { toSectionOption } from '../../services.models';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -44,7 +46,7 @@ const DESC_MAX = 500;
   selector: 'app-service-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ModalComponent, FormErrorComponent, IconComponent, CountryPricingEditorComponent],
+  imports: [ReactiveFormsModule, SelectComponent, ModalComponent, FormErrorComponent, IconComponent, CountryPricingEditorComponent],
   templateUrl: './service-form.component.html',
   styleUrl: './service-form.component.scss',
 })
@@ -66,6 +68,7 @@ export class ServiceFormComponent {
   private readonly sectionsStore = inject(CategoriesStore);
   private readonly countriesStore = inject(CountriesStore);
   protected readonly sections = this.sectionsStore.all;
+  protected readonly sectionOptions = computed(() => this.sections().map(toSectionOption));
   protected readonly nameMax = NAME_MAX;
   protected readonly descMax = DESC_MAX;
   protected readonly saving = signal(false);

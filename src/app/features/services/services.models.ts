@@ -1,3 +1,5 @@
+import { SelectOption } from '../../shared/components/select/select.model';
+
 /**
  * Service catalog. Sections / categories (حجامة، مساج…) are shared across countries;
  * each service lives inside one category and is sold in one country at a
@@ -22,6 +24,11 @@ export interface ServiceCategory {
   active: boolean;
   /** Countries where the app shows this section, sorted by Arabic name. */
   countries: SectionCountry[];
+}
+
+/** A section as an `app-select` option (inactive ones are flagged, still selectable). */
+export function toSectionOption(s: ServiceCategory): SelectOption {
+  return { value: s.id, label: s.name, hint: s.active ? undefined : 'موقوف', keywords: s.description ? [s.description] : undefined };
 }
 
 /** Section write payload (sent as `multipart/form-data`). */

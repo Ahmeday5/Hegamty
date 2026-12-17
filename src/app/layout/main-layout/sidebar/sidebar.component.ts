@@ -4,7 +4,8 @@ import { LayoutService } from '../../../core/services/layout.service';
 import { NAV_SECTIONS } from '../../../core/constants/nav.constants';
 import { IconComponent, IconName } from '../../../shared/components/icon/icon.component';
 import { AuthService } from '../../../core/auth/services/auth.service';
-import { MenuItem } from '../../../core/models/menu-item.model';
+import { MenuBadge, MenuItem } from '../../../core/models/menu-item.model';
+import { AdminNotificationsStore } from '../../../features/notifications/admin-notifications.store';
 import { environment } from '../../../../environments/environment';
 
 @Component({
@@ -19,6 +20,17 @@ export class SidebarComponent {
   protected readonly layout = inject(LayoutService);
   private readonly auth = inject(AuthService);
   protected readonly version = environment.appVersion;
+
+  private readonly notifications = inject(AdminNotificationsStore);
+  /** Live counters by badge key; 0 hides the badge. */
+  private readonly badges = computed<Record<MenuBadge, number>>(() => ({
+    unreadNotifications: this.notifications.unread(),
+  }));
+
+  protected badgeOf(item: MenuItem): string | null {
+    const n = item.badge ? this.badges()[item.badge] : 0;
+    return n > 0 ? (n > 99 ? '99+' : String(n)) : null;
+  }
 
   /**
    * Sidebar reflows whenever the user's permission set changes (login,

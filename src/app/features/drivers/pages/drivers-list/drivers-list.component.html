@@ -51,23 +51,33 @@
           placeholder="ابحث باسم السائق أو رقم الجوال…" aria-label="بحث في السائقين" />
       </label>
       @if (list.country()) {
-        <select class="form-select select-sm gov-select" [attr.aria-label]="list.divisionPlural()" [disabled]="!list.governorates().length"
-          (change)="list.setGovernorate($any($event.target).value)">
-          <option value="" [selected]="!list.governorateId()">كل ال{{ list.divisionPlural() }}</option>
-          @for (g of list.governorates(); track g.id) {
-            <option [value]="g.id" [selected]="g.id === list.governorateId()">{{ g.name }}</option>
-          }
-        </select>
+        <app-select class="gov-select" size="sm" [block]="false" [options]="countryOptions.governorates(list.country()?.id)"
+          [value]="list.governorateId()" [nullLabel]="'كل ال' + list.divisionPlural()" [disabled]="!list.governorates().length"
+          [searchPlaceholder]="'ابحث في ال' + list.divisionPlural() + '…'" [ariaLabel]="list.divisionPlural()"
+          (valueChange)="list.setGovernorate($event)" />
       } @else {
         <span class="filter-hint" data-tip="اختر دولة من أعلى الصفحة لفلترة السائقين حسب المحافظة">
           <app-icon name="map-pin" [size]="15" /> اختر دولة لفلترة المحافظات
         </span>
+      }
+      @if (list.canShowDeleted) {
+        <button type="button" class="deleted-toggle" [class.is-on]="list.deletedOnly()" [attr.aria-pressed]="list.deletedOnly()"
+          data-tip="الحسابات التي حذفها المدير — للمراجعة فقط" (click)="list.setDeletedOnly(!list.deletedOnly())">
+          <app-icon name="trash" [size]="14" /> المحذوفون فقط
+        </button>
       }
       @if (list.hasFilters()) {
         <button type="button" class="btn btn-ghost btn-sm" (click)="list.reset()"><app-icon name="x" [size]="14" /> مسح الفلاتر</button>
       }
     </div>
 
+    @if (list.deletedOnly()) {
+      <div class="deleted-notice" role="status">
+        <app-icon name="trash" [size]="15" />
+        <span>تعرض <strong>السائقين المحذوفين فقط</strong> — بياناتهم للمراجعة ولا يمكن تنفيذ أي إجراء عليهم.</span>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="list.setDeletedOnly(false)">عرض الحسابات الحالية</button>
+      </div>
+    }
     <div class="status-bar">
       <div class="seg" role="tablist" aria-label="الحالة">
         @for (t of statusTabs(); track t.id) {
@@ -139,7 +149,7 @@
                   <div class="person">
                     <app-avatar [name]="d.fullName" [src]="d.photoUrl" [size]="34" />
                     <div class="person__txt">
-                      <strong>{{ d.fullName }} @if (isNew(d)) { <span class="chip chip--amber chip--xs">جديد</span> }</strong>
+                      <strong>{{ d.fullName }} @if (d.deleted) { <span class="chip chip--red chip--xs">محذوف</span> } @if (isNew(d)) { <span class="chip chip--amber chip--xs">جديد</span> }</strong>
                       <span>#{{ d.id }}</span>
                     </div>
                   </div>
@@ -182,11 +192,13 @@
                     <button type="button" class="icon-btn icon-btn--blue" data-tip="التفاصيل" aria-label="التفاصيل" (click)="openDetails(d)">
                       <app-icon name="eye" [size]="16" />
                     </button>
-                    <button type="button" class="icon-btn" [class.icon-btn--red]="!d.banned" [class.icon-btn--green]="d.banned"
-                      [attr.data-tip]="d.banned ? 'رفع الحظر' : 'حظر'" [attr.aria-label]="d.banned ? 'رفع الحظر' : 'حظر'"
-                      [disabled]="busy().has(d.id)" (click)="toggleBan(d)">
-                      <app-icon [name]="d.banned ? 'unlock' : 'ban'" [size]="16" />
-                    </button>
+                    @if (!d.deleted) {
+                      <button type="button" class="icon-btn" [class.icon-btn--red]="!d.banned" [class.icon-btn--green]="d.banned"
+                        [attr.data-tip]="d.banned ? 'رفع الحظر' : 'حظر'" [attr.aria-label]="d.banned ? 'رفع الحظر' : 'حظر'"
+                        [disabled]="busy().has(d.id)" (click)="toggleBan(d)">
+                        <app-icon [name]="d.banned ? 'unlock' : 'ban'" [size]="16" />
+                      </button>
+                    }
                   </div>
                 </td>
               </tr>

@@ -37,7 +37,8 @@
       border-radius: 13px;
     }
     .sbi.on .sbi-icon { width: 34px; height: 34px; }
-    .sbi-label, .sbi-arrow { display: none; }
+    .sbi-label, .sbi-arrow, .sbi-badge { display: none; }
+    .sbi-dot { display: block; }
     .sb-help { opacity: 0; pointer-events: none; transform: translateY(12px); }
     .sb-ver { opacity: 0; }
   }
@@ -190,6 +191,33 @@
   flex: 1;
   overflow: hidden;
   transition: opacity 0.2s, width 0.2s;
+}
+
+.sbi-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ac, #f59e0b);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+/* Collapsed sidebar: the count becomes a dot on the icon. */
+.sbi-icon { position: relative; }
+.sbi-dot {
+  display: none;
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ac, #f59e0b);
+  box-shadow: 0 0 0 2px var(--pr-d, #064a50);
 }
 
 .sbi-arrow {

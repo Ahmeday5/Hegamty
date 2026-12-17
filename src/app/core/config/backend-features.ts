@@ -1,25 +1,28 @@
 /**
- * Backend features the dashboard is already wired for but that the API
- * doesn't serve yet. Flip a flag to `true` once the backend ships the item
- * (the backend's front-end prompt names the flag for each one) — no other
- * code change should be needed.
- *
- * Keep every flag `false` until the endpoint is live: a `true` flag makes
- * the dashboard call the new endpoint / read the new fields.
+ * Backend features the dashboard is wired for, one switch each. All are on:
+ * the backend shipped them (see the backend's front-end prompt v2). Turning
+ * one off falls back to the previous behaviour.
  */
 const FLAGS = {
-  /** SignalR hub `/hubs/admin` (`notificationReceived`, `unreadCountChanged`, `broadcastStatusChanged`). Off = poll every 60s. */
-  realtimeNotifications: false,
-  /** `ComplaintDto.userType/userId/userName/userPhone/userImageUrl/countryName/bookingRef/repliedByAdminName`. */
-  complaintSender: false,
+  /** SignalR hub `/hubs/admin` (`notificationReceived`, `unreadCountChanged`, `broadcastStatusChanged`, `dashboardChanged`). Polling stays as a fallback. */
+  realtimeNotifications: true,
+  /** `ComplaintAdminDto.userType/userId/userName/userPhone/userImageUrl/countryName/bookingRef/repliedByAdminName`. */
+  complaintSender: true,
   /** `GET /admin/complaints` accepts `type`, `search`, `fromDate`, `toDate`. */
-  complaintFilters: false,
+  complaintFilters: true,
   /** `GET /admin/complaints/summary` → `{ total, open, inProgress, resolved, complaints, suggestions }`. */
-  complaintsSummary: false,
+  complaintsSummary: true,
   /** `GET /admin/support` (instead of the public `GET /support`). */
-  adminSupportRead: false,
+  adminSupportRead: true,
   /** `CountryPerformanceDto.activeServicesCount/activePackagesCount` on `/admin/dashboard`. */
-  countryActiveCounts: false,
+  countryActiveCounts: true,
+  /** `IncludeDeleted` on the clients / specialists / drivers lists and their `/summary` (the "deleted only" view). */
+  accountsIncludeDeleted: true,
+  /**
+   * Requested from the backend: `OnlyDeleted=true` on the 3 lists and their `/summary`.
+   * Off = the deleted-only view filters and pages in the browser (see `deleted-accounts.ts`).
+   */
+  accountsDeletedOnlyFilter: false,
 };
 
 export type BackendFeature = keyof typeof FLAGS;

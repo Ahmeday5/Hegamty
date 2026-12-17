@@ -1,15 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { Observable, catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
-import {
-  SearchableSelectComponent,
-  SearchableSelectOption,
-} from '../../../../shared/components/searchable-select/searchable-select.component';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
+import { SelectOption } from '../../../../shared/components/select/select.model';
 import { AccountKind, AccountOptionsService } from '../../account-options.service';
 import { AccountLocationFilter, locationKey } from '../../account-profile';
 
-type Load = { state: 'idle' | 'loading' | 'error' } | { state: 'ready'; options: SearchableSelectOption[] };
+type Load = { state: 'idle' | 'loading' | 'error' } | { state: 'ready'; options: SelectOption[] };
 
 const LABELS: Record<AccountKind, { pick: string; search: string; none: string }> = {
   client: { pick: 'كل العملاء', search: 'ابحث باسم العميل أو رقم الجوال…', none: 'لا يوجد عملاء في هذه المنطقة' },
@@ -26,10 +23,11 @@ const LABELS: Record<AccountKind, { pick: string; search: string; none: string }
   selector: 'app-account-picker',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, SearchableSelectComponent],
+  imports: [SelectComponent],
   template: `
-    <app-searchable-select [compact]="true" [options]="options()" [ngModel]="value()" (ngModelChange)="emit($event)"
-      [placeholder]="placeholder()" [searchPlaceholder]="labels().search" [isDisabled]="disabled()" [ariaLabel]="ariaLabel()"
+    <app-select size="sm" [options]="options()" [value]="value()" (valueChange)="emit($event)" searchable="auto"
+      [nullLabel]="load().state === 'ready' && options().length ? labels().pick : null" [placeholder]="placeholder()"
+      [searchPlaceholder]="labels().search" [loading]="load().state === 'loading'" [disabled]="disabled()" [ariaLabel]="ariaLabel()"
       [attr.title]="load().state === 'error' ? 'تعذّر تحميل القائمة — غيّر الفلتر أو حدّث الصفحة' : null" />
   `,
   styles: [`:host { display: block; min-width: 0; }`],
@@ -61,7 +59,7 @@ export class AccountPickerComponent {
     { initialValue: { state: 'idle' } as Load },
   );
 
-  protected readonly options = computed<SearchableSelectOption[]>(() => {
+  protected readonly options = computed<SelectOption[]>(() => {
     const l = this.load();
     const list = l.state === 'ready' ? l.options : [];
     const id = this.value();

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ApiError } from '../../../../core/models/api-response.model';
+import { apiErrorToMessage, apiFieldErrors } from '../../../../core/utils/api-error.util';
+import { BookingsApi } from '../../bookings.api';
+import { BookingSheetService } from '../../booking-sheet.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
@@ -30,6 +37,7 @@ import { BOOKING_PIPES } from '../../bookings.pipes';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
+    FormsModule,
     NgTemplateOutlet,
     IconComponent,
     AvatarComponent,
@@ -49,6 +57,21 @@ export class BookingDetailDialogComponent {
   readonly closed = output<void>();
 
   private readonly clients = inject(ClientsApi);
+  private readonly bookingsApi = inject(BookingsApi);
+  private readonly sheet = inject(BookingSheetService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  // ── admin cancellation ──
+  protected readonly cancelOpen = signal(false);
+  protected readonly cancelReason = signal('');
+  protected readonly cancelling = signal(false);
+  protected readonly cancelError = signal<string | null>(null);
+  protected readonly cancelFieldError = signal<string | null>(null);
+  protected readonly cancellable = computed(() => {
+    const st = this.booking()?.status;
+    return st === 'pending' || st === 'confirmed';
+  });
 
   protected readonly statusMeta = BOOKING_STATUS_META;
   protected readonly paymentMeta = PAYMENT_META;
@@ -80,8 +103,47 @@ export class BookingDetailDialogComponent {
 
   private lastClientId: string | null = null;
 
+  protected startCancel(): void {
+    this.cancelOpen.set(true);
+    this.cancelReason.set('');
+    this.cancelError.set(null);
+    this.cancelFieldError.set(null);
+  }
+
+  protected confirmCancel(): void {
+    const b = this.booking();
+    if (!b || this.cancelling()) return;
+    this.cancelling.set(true);
+    this.cancelError.set(null);
+    this.cancelFieldError.set(null);
+    this.bookingsApi
+      .cancel(b.id, this.cancelReason())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.cancelling.set(false);
+          this.cancelOpen.set(false);
+          this.sheet.replace(updated);
+          this.toast.success(`تم إلغاء الحجز #${updated.id}`);
+        },
+        error: (err: ApiError) => {
+          this.cancelling.set(false);
+          this.cancelFieldError.set(apiFieldErrors(err)['reason'] ?? null);
+          this.cancelError.set(apiErrorToMessage(err, 'تعذّر إلغاء الحجز', { withFields: false }));
+        },
+      });
+  }
+
   constructor() {
     // Addresses are per client — refetch only when the booking belongs to someone else.
+    // Another booking (or closed) → drop a half-filled cancel form.
+    effect(
+      () => {
+        this.booking()?.id;
+        untracked(() => this.cancelOpen.set(false));
+      },
+      { allowSignalWrites: true },
+    );
     effect(
       () => {
         const b = this.booking();

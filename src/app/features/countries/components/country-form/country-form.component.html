@@ -24,6 +24,7 @@
       <input id="cf-name" class="form-control" formControlName="name" placeholder="مثال: سلطنة عُمان" autocomplete="off"
         [class.is-invalid]="invalid('name')" />
       <app-form-error [control]="form.controls.name" label="اسم الدولة" />
+      @if (fieldErrors()['name']; as e) { <div class="srv-err">{{ e }}</div> }
     </div>
 
     <div>
@@ -31,6 +32,7 @@
       <input id="cf-name-en" class="form-control" dir="ltr" formControlName="nameEn" placeholder="e.g. Oman" autocomplete="off"
         [class.is-invalid]="invalid('nameEn')" />
       <app-form-error [control]="form.controls.nameEn" label="الاسم بالإنجليزية" />
+      @if (fieldErrors()['nameEn']; as e) { <div class="srv-err">{{ e }}</div> }
     </div>
 
     <div>
@@ -38,6 +40,7 @@
       <input id="cf-cur" class="form-control" formControlName="currency" placeholder="مثال: ريال عُماني" autocomplete="off"
         [class.is-invalid]="invalid('currency')" />
       <app-form-error [control]="form.controls.currency" label="العملة" />
+      @if (fieldErrors()['currency']; as e) { <div class="srv-err">{{ e }}</div> }
     </div>
 
     <div>
@@ -48,6 +51,7 @@
         <span class="cf-money__cur">{{ currencyLabel() }} / كم</span>
       </div>
       <app-form-error [control]="form.controls.deliveryPricePerKm" label="سعر الكيلو" />
+      @if (fieldErrors()['deliveryPricePerKm']; as e) { <div class="srv-err">{{ e }}</div> }
     </div>
 
     <div class="span-2">

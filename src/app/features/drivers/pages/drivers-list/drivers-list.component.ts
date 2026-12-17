@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
+import { CountryOptionsService } from '../../../countries/country-options.service';
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar.component';
 import { KpiCardComponent } from '../../../../shared/components/kpi-card/kpi-card.component';
 import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
@@ -25,6 +27,7 @@ import {
   availabilityOf,
   isNewDriver,
   vehicleColorLabel,
+  vehicleTypeLabel,
 } from '../../drivers.models';
 import { DRIVER_PIPES } from '../../drivers.pipes';
 import { DriversStore } from '../../drivers.store';
@@ -45,6 +48,7 @@ const COLUMNS = 10;
   imports: [
     RouterLink,
     IconComponent,
+    SelectComponent,
     AvatarComponent,
     KpiCardComponent,
     PaginationComponent,
@@ -64,6 +68,7 @@ export class DriversListComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly scope = inject(CountryScopeService);
 
+  protected readonly countryOptions = inject(CountryOptionsService);
   protected readonly list = new AccountListController<DriverActivity>(DRIVER_ACTIVITIES, { banFilter: true });
   protected readonly activityMeta = DRIVER_ACTIVITY_META;
   protected readonly availabilityMeta = DRIVER_AVAILABILITY_META;
@@ -118,8 +123,8 @@ export class DriversListComponent {
   constructor() {
     effect(
       () => {
-        const { search, status, banned, location, page } = this.list.query();
-        untracked(() => this.store.query({ ...search, active: status === null ? null : status === 'active', banned, ...location }, page));
+        const { search, status, banned, location, deletedOnly, page } = this.list.query();
+        untracked(() => this.store.query({ ...search, active: status === null ? null : status === 'active', banned, ...location, deletedOnly }, page));
       },
       { allowSignalWrites: true },
     );
@@ -170,7 +175,7 @@ export class DriversListComponent {
             header,
             rows.map((d) => [
               d.id, d.fullName, d.phone, d.nationalIdNumber, d.vehicle.model, d.vehicle.color ? vehicleColorLabel(d.vehicle.color) : '',
-              d.vehicle.type, d.vehicle.plate, d.place.country?.name ?? '', d.place.governorate?.name ?? '',
+              vehicleTypeLabel(d.vehicle.type), d.vehicle.plate, d.place.country?.name ?? '', d.place.governorate?.name ?? '',
               d.trips.total, d.trips.completed, d.reviewsCount ? d.rating.toFixed(1) : '', d.reviewsCount,
               DRIVER_ACTIVITY_META[activityOf(d)].label, DRIVER_AVAILABILITY_META[availabilityOf(d)].label,
               d.banned ? 'نعم' : 'لا', d.createdAt ? formatDate(d.createdAt) : '', d.lastActiveAt ? formatDate(d.lastActiveAt) : '',

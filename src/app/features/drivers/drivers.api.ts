@@ -6,7 +6,8 @@ import { asPaged, fetchAllPages } from '../../core/utils/api-list.util';
 import { resolveAssetUrl } from '../../core/utils/asset-url.util';
 import { parseApiDate } from '../../core/utils/api-date.util';
 import { Page, PageRequest, toPageMeta } from '../../core/models/page.model';
-import { ANY_LOCATION, AccountLocationFilter } from '../accounts/account-profile';
+import { ANY_LOCATION, AccountLocationFilter, CountsScope } from '../accounts/account-profile';
+import { deletedAwareCounts, deletedListParams } from '../accounts/deleted-accounts';
 import { locationParams, toGeoPoint, toPlace } from '../accounts/account-wire';
 import {
   Driver,
@@ -225,6 +226,7 @@ function filterParams(f: DriverFilter): Record<string, unknown> {
     isActive: f.active,
     isBanned: f.banned,
     ...locationParams(f),
+    ...deletedListParams(f.deletedOnly),
   };
 }
 
@@ -247,9 +249,13 @@ export class DriversApi {
   }
 
   /** Totals behind the KPIs and tabs within a work area (`/admin/drivers/summary`). */
-  counts(location: AccountLocationFilter = ANY_LOCATION): Observable<DriverCounts> {
+  counts(scope: CountsScope = { ...ANY_LOCATION, deletedOnly: false }): Observable<DriverCounts> {
+    return deletedAwareCounts(scope.deletedOnly, (extra) => this.summary({ ...locationParams(scope), ...extra }));
+  }
+
+  private summary(params: Record<string, unknown>): Observable<DriverCounts> {
     return this.api
-      .get<DriverSummaryDto | null>(`${ENDPOINT}/summary`, { params: locationParams(location), context: withInlineHandling() })
+      .get<DriverSummaryDto | null>(`${ENDPOINT}/summary`, { params, context: withInlineHandling() })
       .pipe(
         map((dto) => ({
           all: n0(dto?.total),
@@ -316,18 +322,19 @@ export class DriversApi {
       .pipe(map(toReview));
   }
 
-  ban(id: string): Observable<void> {
+  ban(id: string): Observable<Driver | null> {
     return this.act(id, 'ban');
   }
 
-  unban(id: string): Observable<void> {
+  unban(id: string): Observable<Driver | null> {
     return this.act(id, 'unban');
   }
 
-  private act(id: string, action: 'ban' | 'unban'): Observable<void> {
+  /** The backend answers with the updated record; `null` if it sent none. */
+  private act(id: string, action: 'ban' | 'unban'): Observable<Driver | null> {
     return this.api
-      .post<unknown>(`${ENDPOINT}/${id}/${action}`, null, { context: withInlineHandling() })
-      .pipe(map(() => undefined));
+      .post<DriverDto | null>(`${ENDPOINT}/${id}/${action}`, null, { context: withInlineHandling() })
+      .pipe(map((dto) => (dto && typeof dto === 'object' && 'id' in dto ? toDriver(dto) : null)));
   }
 
   private getPage(filter: DriverFilter, page: PageRequest) {

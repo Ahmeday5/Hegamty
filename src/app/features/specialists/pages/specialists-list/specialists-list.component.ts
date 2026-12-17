@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
+import { CountryOptionsService } from '../../../countries/country-options.service';
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar.component';
 import { KpiCardComponent } from '../../../../shared/components/kpi-card/kpi-card.component';
 import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
@@ -33,6 +35,7 @@ import { SpecialistActionsService } from '../../specialist-actions.service';
   imports: [
     RouterLink,
     IconComponent,
+    SelectComponent,
     AvatarComponent,
     KpiCardComponent,
     PaginationComponent,
@@ -52,6 +55,7 @@ export class SpecialistsListComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly scope = inject(CountryScopeService);
 
+  protected readonly countryOptions = inject(CountryOptionsService);
   protected readonly list = new AccountListController<SpecialistStatus>(SPECIALIST_STATUSES, { banFilter: true });
   protected readonly statusMeta = SPECIALIST_STATUS_META;
   protected readonly genderMeta = GENDER_META;
@@ -98,8 +102,8 @@ export class SpecialistsListComponent {
   constructor() {
     effect(
       () => {
-        const { search, status, banned, location, page } = this.list.query();
-        untracked(() => this.store.query({ ...search, status, banned, ...location }, page));
+        const { search, status, banned, location, deletedOnly, page } = this.list.query();
+        untracked(() => this.store.query({ ...search, status, banned, ...location, deletedOnly }, page));
       },
       { allowSignalWrites: true },
     );

@@ -60,10 +60,8 @@
       </div>
 
       <div class="cp-tools">
-        <select class="form-select form-select-sm cp-user" aria-label="نوع المرسل" [ngModel]="userType() ?? ''" (ngModelChange)="setUserType($event)">
-          <option value="">كل المستخدمين</option>
-          @for (u of userTypes; track u) { <option [value]="u">{{ userTypeMeta[u].label }}</option> }
-        </select>
+        <app-select class="cp-user" size="sm" [block]="false" [options]="userTypeOptions" [value]="userType()" nullLabel="كل المستخدمين"
+          ariaLabel="نوع المرسل" (valueChange)="setUserType($event)" />
         <span class="result-count" aria-live="polite">
           @if (firstLoad()) { جارٍ التحميل… }
           @else if (state() !== 'error') {
@@ -218,7 +216,9 @@
           رد الإدارة <span class="cp-count">{{ replyText().length }}/{{ replyMax }}</span>
         </label>
         <textarea id="cp-reply" class="form-control" rows="4" [maxlength]="replyMax" [disabled]="saving()"
-          [ngModel]="replyText()" (ngModelChange)="replyText.set($event)" placeholder="اكتب ردًا يظهر للمستخدم في التطبيق"></textarea>
+          [class.is-invalid]="!!fieldErrors()['reply']" [ngModel]="replyText()" (ngModelChange)="replyText.set($event); fieldErrors.set({})" placeholder="اكتب ردًا يظهر للمستخدم في التطبيق"></textarea>
+        @if (fieldErrors()['reply']; as e) { <div class="srv-err" role="alert">{{ e }}</div> }
+        @if (fieldErrors()['status']; as e) { <div class="srv-err" role="alert">{{ e }}</div> }
         @if (c.repliedAt) { <small class="muted">آخر رد: {{ c.repliedAt | arDate }}@if (c.repliedByAdminName) { · بواسطة {{ c.repliedByAdminName }} }</small> }
       </div>
     </div>

@@ -3,6 +3,10 @@
     <div class="sn-alert" role="alert"><app-icon name="alert" [size]="16" /> <span>{{ err }}</span></div>
   }
 
+  @if (recipientError(); as e) {
+    <div class="sn-alert" role="alert"><app-icon name="alert" [size]="16" /> <span>{{ e }}</span></div>
+  }
+
   <form id="send-notification-form" class="form-grid" [formGroup]="form" (ngSubmit)="submit()" novalidate>
     @if (recipient(); as r) {
       <div class="span-2 sn-to">
@@ -24,18 +28,16 @@
 
       <div>
         <label class="form-label" for="sn-country">الدولة</label>
-        <select id="sn-country" class="form-select" formControlName="countryId">
-          <option value="">كل الدول</option>
-          @for (c of countryList(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
-        </select>
+        <app-select inputId="sn-country" formControlName="countryId" [options]="countryOptions.countries()" nullLabel="كل الدول"
+          searchPlaceholder="ابحث باسم الدولة…" ariaLabel="الدولة" />
       </div>
 
       <div>
         <label class="form-label" for="sn-gov">المحافظة</label>
-        <select id="sn-gov" class="form-select" formControlName="governorateId" [attr.disabled]="!value().countryId || null">
-          <option value="">الكل</option>
-          @for (g of governorates(); track g.id) { <option [value]="g.id">{{ g.name }}</option> }
-        </select>
+        <app-select inputId="sn-gov" formControlName="governorateId" [options]="countryOptions.governorates(value().countryId)"
+          [nullLabel]="value().countryId ? 'الكل' : null" placeholder="اختر الدولة أولًا" [disabled]="!value().countryId"
+          [searchPlaceholder]="'ابحث في ال' + countryOptions.divisionPlural(value().countryId) + '…'" ariaLabel="المحافظة" />
+        @if (fieldErrors()['governorateId']; as e) { <div class="srv-err">{{ e }}</div> }
       </div>
 
       <p class="span-2 sn-count" aria-live="polite">
@@ -51,6 +53,7 @@
       <input id="sn-title" class="form-control" formControlName="title" [maxlength]="titleMax" placeholder="مثال: عرض خاص هذا الأسبوع"
         [class.is-invalid]="invalid('title')" />
       <app-form-error [control]="form.controls.title" label="العنوان" />
+      @if (fieldErrors()['title']; as e) { <div class="srv-err">{{ e }}</div> }
     </div>
 
     <div class="span-2">
@@ -59,6 +62,7 @@
       <textarea id="sn-body" class="form-control" rows="4" formControlName="body" [maxlength]="bodyMax"
         placeholder="يظهر في التطبيق وكإشعار على الهاتف" [class.is-invalid]="invalid('body')"></textarea>
       <app-form-error [control]="form.controls.body" label="نص الإشعار" />
+      @if (fieldErrors()['body']; as e) { <div class="srv-err">{{ e }}</div> }
     </div>
   </form>
 

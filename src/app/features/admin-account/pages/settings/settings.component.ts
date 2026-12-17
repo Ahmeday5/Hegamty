@@ -4,17 +4,18 @@ import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/api-response.model';
-import { apiErrorToMessage } from '../../../../core/utils/api-error.util';
-import { CountriesStore } from '../../../countries/countries.store';
+import { apiErrorToMessage, apiFieldErrors } from '../../../../core/utils/api-error.util';
+import { CountryOptionsService } from '../../../countries/country-options.service';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { AdminNotificationsStore } from '../../../notifications/admin-notifications.store';
 import { NOTIFICATION_TYPE_META, NotificationType } from '../../../notifications/notifications.models';
 import { AdminAccountApi, AdminSettings } from '../../admin-account.api';
 
-/** The admin-facing notification types, grouped for the settings page. */
+/** Only the types the backend actually sends to admins (contract, table 1.3), grouped. */
 const GROUPS: { title: string; types: NotificationType[] }[] = [
-  { title: 'الحجوزات', types: ['BookingCreated', 'BookingCancelled', 'BookingCompleted'] },
+  { title: 'الحجوزات', types: ['BookingCreated', 'BookingCancelled'] },
   { title: 'الحسابات', types: ['SpecialistRegistered', 'DriverRegistered'] },
-  { title: 'الاشتراكات', types: ['SubscriptionCreated', 'SubscriptionExpiring', 'SubscriptionExpired'] },
+  { title: 'الاشتراكات', types: ['SubscriptionCreated', 'SubscriptionExpiring'] },
   { title: 'التقييمات', types: ['ReviewCreated', 'DriverReviewCreated'] },
   { title: 'الدعم', types: ['ComplaintCreated'] },
 ];
@@ -28,7 +29,7 @@ const GROUPS: { title: string; types: NotificationType[] }[] = [
   selector: 'app-admin-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent],
+  imports: [RouterLink, IconComponent, SelectComponent],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
@@ -40,12 +41,13 @@ export class AdminSettingsComponent {
 
   protected readonly groups = GROUPS;
   protected readonly typeMeta = NOTIFICATION_TYPE_META;
-  protected readonly countries = inject(CountriesStore).all;
+  protected readonly countryOptions = inject(CountryOptionsService);
 
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly loadError = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
+  protected readonly fieldErrors = signal<Record<string, string>>({});
 
   private readonly saved = signal<AdminSettings | null>(null);
   protected readonly draft = signal<AdminSettings | null>(null);
@@ -95,8 +97,8 @@ export class AdminSettingsComponent {
     this.draft.update((d) => (d ? { ...d, soundEnabled: on } : d));
   }
 
-  protected setCountry(id: string): void {
-    this.draft.update((d) => (d ? { ...d, defaultCountryId: id || null } : d));
+  protected setCountry(id: string | number | null): void {
+    this.draft.update((d) => (d ? { ...d, defaultCountryId: id === null ? null : String(id) } : d));
   }
 
   protected reset(): void {
@@ -109,13 +111,13 @@ export class AdminSettingsComponent {
     if (!d || this.saving()) return;
     this.saving.set(true);
     this.saveError.set(null);
+    this.fieldErrors.set({});
     this.api
       .updateSettings(d)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (s) => {
-          // A body-less answer would map to defaults — keep what was sent then.
-          const applied = Object.keys(s.notificationTypes).length || !Object.keys(d.notificationTypes).length ? s : d;
+          const applied = s;
           this.saving.set(false);
           this.saved.set(applied);
           this.draft.set(structuredClone(applied));
@@ -124,7 +126,10 @@ export class AdminSettingsComponent {
         },
         error: (err: ApiError) => {
           this.saving.set(false);
-          this.saveError.set(apiErrorToMessage(err, 'تعذّر حفظ الإعدادات'));
+          const fields = apiFieldErrors(err);
+          this.fieldErrors.set(fields);
+          const message = apiErrorToMessage(err, 'تعذّر حفظ الإعدادات', { withFields: false });
+          this.saveError.set(Object.values(fields).includes(message) ? null : message);
         },
       });
   }

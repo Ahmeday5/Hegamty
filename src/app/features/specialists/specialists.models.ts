@@ -81,6 +81,8 @@ export interface SpecialistFilter extends AccountLocationFilter {
    * `true` = banned only, `false` = not banned only.
    */
   banned: boolean | null;
+  /** Include soft-deleted accounts (`IncludeDeleted`). */
+  deletedOnly: boolean;
 }
 
 export const NO_SPECIALIST_FILTER: SpecialistFilter = {
@@ -90,6 +92,7 @@ export const NO_SPECIALIST_FILTER: SpecialistFilter = {
   banned: null,
   countryId: null,
   governorateId: null,
+  deletedOnly: false,
 };
 
 export type SpecialistCounts = Record<SpecialistStatus | 'all', number>;

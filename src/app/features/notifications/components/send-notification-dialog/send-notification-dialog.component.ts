@@ -8,13 +8,14 @@ import { IconComponent } from '../../../../shared/components/icon/icon.component
 import { FORMAT_PIPES } from '../../../../shared/pipes/format.pipes';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/api-response.model';
-import { apiErrorToMessage } from '../../../../core/utils/api-error.util';
-import { CountriesStore } from '../../../countries/countries.store';
+import { apiErrorToMessage, apiFieldErrors } from '../../../../core/utils/api-error.util';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
+import { CountryOptionsService } from '../../../countries/country-options.service';
 import { CountryScopeService } from '../../../countries/country-scope.service';
 import { NotificationsApi } from '../../notifications.api';
 import { AUDIENCE_META, NotificationAudience, RECIPIENT_META, RecipientType, SendResult } from '../../notifications.models';
 
-const TITLE_MAX = 100;
+const TITLE_MAX = 80;
 const BODY_MAX = 500;
 
 type BroadcastAudience = Exclude<NotificationAudience, 'Users'>;
@@ -38,7 +39,7 @@ export interface NotificationRecipient {
   selector: 'app-send-notification-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ModalComponent, FormErrorComponent, IconComponent, ...FORMAT_PIPES],
+  imports: [ReactiveFormsModule, SelectComponent, ModalComponent, FormErrorComponent, IconComponent, ...FORMAT_PIPES],
   templateUrl: './send-notification-dialog.component.html',
   styleUrl: './send-notification-dialog.component.scss',
 })
@@ -51,7 +52,7 @@ export class SendNotificationDialogComponent {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(NotificationsApi);
   private readonly toast = inject(ToastService);
-  private readonly countries = inject(CountriesStore);
+  protected readonly countryOptions = inject(CountryOptionsService);
   private readonly scope = inject(CountryScopeService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -60,15 +61,20 @@ export class SendNotificationDialogComponent {
   protected readonly audiences = Object.keys(AUDIENCE_META) as BroadcastAudience[];
   protected readonly audienceMeta = AUDIENCE_META;
   protected readonly recipientMeta = RECIPIENT_META;
-  protected readonly countryList = this.countries.all;
 
   protected readonly saving = signal(false);
   protected readonly serverError = signal<string | null>(null);
+  protected readonly fieldErrors = signal<Record<string, string>>({});
+  /** Recipient errors have no field of their own in single-recipient mode — shown in the alert instead. */
+  protected readonly recipientError = computed(() => {
+    const f = this.fieldErrors();
+    return f['recipientIds'] ?? f['recipientType'] ?? f['audience'] ?? null;
+  });
 
   protected readonly form = this.fb.nonNullable.group({
     audience: this.fb.nonNullable.control<BroadcastAudience>('AllClients'),
-    countryId: [''],
-    governorateId: [''],
+    countryId: this.fb.control<string | null>(null),
+    governorateId: this.fb.control<string | null>(null),
     title: ['', [Validators.required, Validators.maxLength(TITLE_MAX)]],
     body: ['', [Validators.required, Validators.maxLength(BODY_MAX)]],
   });
@@ -78,7 +84,6 @@ export class SendNotificationDialogComponent {
     const r = this.recipient();
     return r ? `إرسال إشعار إلى ${r.name}` : 'إرسال إشعار';
   });
-  protected readonly governorates = computed(() => this.countries.all().find((c) => c.id === this.value().countryId)?.governorates ?? []);
 
   /** Live recipients count for audience mode; `null` while loading / unknown. */
   protected readonly audienceCount = toSignal(
@@ -98,13 +103,14 @@ export class SendNotificationDialogComponent {
         untracked(() => {
           this.saving.set(false);
           this.serverError.set(null);
-          this.form.reset({ audience: 'AllClients', countryId: this.scope.country()?.id ?? '', governorateId: '', title: '', body: '' });
+          this.fieldErrors.set({});
+          this.form.reset({ audience: 'AllClients', countryId: this.scope.country()?.id ?? null, governorateId: null, title: '', body: '' });
         });
       },
       { allowSignalWrites: true },
     );
     // A governorate belongs to one country.
-    this.form.controls.countryId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.form.controls.governorateId.setValue(''));
+    this.form.controls.countryId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.form.controls.governorateId.setValue(null));
   }
 
   protected invalid(name: 'title' | 'body'): boolean {
@@ -119,6 +125,7 @@ export class SendNotificationDialogComponent {
   protected submit(): void {
     if (this.saving()) return;
     this.serverError.set(null);
+    this.fieldErrors.set({});
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -140,13 +147,17 @@ export class SendNotificationDialogComponent {
       .subscribe({
         next: (res) => {
           this.saving.set(false);
-          this.toast.success(r ? `تم إرسال الإشعار إلى ${r.name}` : `جارٍ إرسال الإشعار إلى ${res.recipientsCount} مستلم`);
+          // The send is only queued; delivery is tracked through `broadcastStatusChanged`.
+          this.toast.success(r ? `تمت جدولة الإشعار إلى ${r.name}` : `تمت جدولة الإشعار للإرسال إلى ${res.recipientsCount} مستلم`);
           this.sent.emit(res);
           this.closed.emit();
         },
         error: (err: ApiError) => {
           this.saving.set(false);
-          this.serverError.set(apiErrorToMessage(err, 'تعذّر إرسال الإشعار'));
+          const fields = apiFieldErrors(err);
+          this.fieldErrors.set(fields);
+          const message = apiErrorToMessage(err, 'تعذّر إرسال الإشعار', { withFields: false });
+          this.serverError.set(Object.values(fields).includes(message) ? null : message);
         },
       });
   }

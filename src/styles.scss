@@ -164,6 +164,13 @@ body {
     color: var(--re);
     &:hover { background: #fbdcdc; color: #b91c1c; border-color: transparent; }
   }
+  /* Solid destructive confirm */
+  &-danger {
+    background: var(--re);
+    border-color: transparent;
+    color: var(--white);
+    &:hover { background: #b91c1c; color: var(--white); border-color: transparent; }
+  }
   &-ghost {
     background: transparent;
     border-color: transparent;
@@ -1206,4 +1213,13 @@ body.app-modal-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .fx, .page, .dtable tbody tr, .bar__fill, .menu, .empty__icon { animation: none !important; }
   .skel { animation-duration: 3s; }
+}
+
+/* Server validation message under a field (`apiFieldErrors(err)[field]`). */
+.srv-err {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--re);
 }

@@ -23,6 +23,10 @@ export class BookingSheetService {
 
   /** The booking on screen; `null` = closed. */
   readonly current: Signal<Booking | null> = this.shown.asReadonly();
+  private readonly changes = signal(0);
+  /** Bumped when a booking changed from the sheet (e.g. cancelled) — lists reload on it. */
+  readonly changed: Signal<number> = this.changes.asReadonly();
+
   /** Id being looked up for `openById`, to show progress on the trigger. */
   readonly loadingId: Signal<string | null> = this.loading.asReadonly();
 
@@ -51,6 +55,13 @@ export class BookingSheetService {
         this.toast.error(apiErrorToMessage(err, 'تعذّر فتح الحجز، حاول مرة أخرى.'), { title: `الحجز #${id}` });
       },
     });
+  }
+
+  /** Shows the updated booking and tells the lists to refresh. */
+  replace(booking: Booking): void {
+    this.known.set(booking.id, booking);
+    this.shown.set(booking);
+    this.changes.update((n) => n + 1);
   }
 
   close(): void {

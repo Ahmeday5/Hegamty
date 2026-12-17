@@ -2,28 +2,26 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { Page, PageRequest } from '../../core/models/page.model';
 import { PagedQuery } from '../../core/utils/paged-query';
-import { AccountLocationFilter, locationKey } from '../accounts/account-profile';
-import { BanFilteredPages, byBan } from '../accounts/ban-filtered-pages';
+import { CountsScope, countsScopeKey } from '../accounts/account-profile';
+import { DeletedOnlyPages, fetchAccountsPage, onlyDeletedIf } from '../accounts/deleted-accounts';
 import { ScopedCounts } from '../../core/utils/scoped-counts';
 import { ClientsApi } from './clients.api';
 import { Client, ClientCounts, ClientFilter, NO_CLIENT_FILTER } from './clients.models';
 
-const locationOf = ({ countryId, governorateId }: ClientFilter): AccountLocationFilter => ({ countryId, governorateId });
+const locationOf = ({ countryId, governorateId, deletedOnly }: ClientFilter): CountsScope => ({ countryId, governorateId, deletedOnly });
 
 /**
  * Customers list state: one page for the current filters plus the activity
  * totals (for the listed residence area) behind the KPIs and tabs. Ban /
- * unban patch the listed row with their known outcome and return the updated record.
- *
- * The API can't filter by ban state yet — with that filter on, pages come
- * from `BanFilteredPages` (browser-side filtering).
+ * unban patch the listed row with the returned record. Every filter is
+ * applied by the server, except "deleted only" (see `deleted-accounts.ts`).
  */
 @Injectable({ providedIn: 'root' })
 export class ClientsStore {
   private readonly api = inject(ClientsApi);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly banFiltered = new BanFilteredPages<Client, Omit<ClientFilter, 'banned'>>((f) => this.api.listAll(f));
+  private readonly deletedPages = new DeletedOnlyPages<Client, ClientFilter>((f) => this.api.listAll(f));
 
   private readonly list = new PagedQuery<Client, ClientFilter>((f, p) => this.fetch(f, p), {
     initialFilter: NO_CLIENT_FILTER,
@@ -31,7 +29,7 @@ export class ClientsStore {
     destroyRef: this.destroyRef,
   });
 
-  private readonly totals = new ScopedCounts<ClientCounts, AccountLocationFilter>((loc) => this.api.counts(loc), locationKey, this.destroyRef);
+  private readonly totals = new ScopedCounts<ClientCounts, CountsScope>((loc) => this.api.counts(loc), countsScopeKey, this.destroyRef);
 
   readonly items = this.list.items;
   readonly page = this.list.page;
@@ -47,7 +45,7 @@ export class ClientsStore {
   }
 
   reload(): void {
-    this.banFiltered.invalidate();
+    this.deletedPages.invalidate();
     this.list.reload();
     this.refreshCounts();
   }
@@ -63,27 +61,25 @@ export class ClientsStore {
 
   /** Every customer matching the listed filters (for export). */
   exportRows(): Observable<Client[]> {
-    const { banned, ...server } = this.list.filter;
-    return this.api.listAll(server).pipe(map((rows) => byBan(rows, banned)));
+    const filter = this.list.filter;
+    return this.api.listAll(filter).pipe(map((rows) => onlyDeletedIf(filter.deletedOnly, rows)));
   }
 
   ban(c: Client): Observable<Client> {
-    return this.api.ban(c.id).pipe(map(() => this.apply({ ...c, banned: true })));
+    return this.api.ban(c.id).pipe(map((u) => this.apply({ ...(u ?? c), banned: true })));
   }
 
   unban(c: Client): Observable<Client> {
-    return this.api.unban(c.id).pipe(map(() => this.apply({ ...c, banned: false })));
+    return this.api.unban(c.id).pipe(map((u) => this.apply({ ...(u ?? c), banned: false })));
   }
 
   private fetch(filter: ClientFilter, page: PageRequest): Observable<Page<Client>> {
-    const { banned, ...server } = filter;
-    return banned === null ? this.api.list(server, page) : this.banFiltered.page(server, banned, page);
+    return fetchAccountsPage(filter, page, (f, p) => this.api.list(f, p), this.deletedPages);
   }
 
   private apply(next: Client): Client {
     this.list.patch(next.id, () => next);
-    // Ban state changed → cached matches for the ban filter are stale.
-    this.banFiltered.invalidate();
+    this.refreshCounts();
     return next;
   }
 }

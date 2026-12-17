@@ -363,3 +363,17 @@
 @media (prefers-reduced-motion: reduce) {
   .topbar, .topbar::after, .t-badge { animation: none; }
 }
+
+.t-countries__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 6px 6px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--brd);
+  border-radius: 10px;
+  color: var(--txt3);
+  &:focus-within { border-color: var(--pr); box-shadow: 0 0 0 3px var(--pr-ring); }
+  input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; color: var(--txt); }
+}
+.t-countries__empty { margin: 0; padding: 14px 10px; font-size: 12.5px; text-align: center; color: var(--txt3); }

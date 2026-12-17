@@ -20,7 +20,7 @@ import { IconComponent } from '../../../../shared/components/icon/icon.component
 import { TagInputComponent } from '../../../../shared/components/tag-input/tag-input.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/api-response.model';
-import { apiErrorToMessage } from '../../../../core/utils/api-error.util';
+import { apiErrorToMessage, apiFieldErrors } from '../../../../core/utils/api-error.util';
 import { Country } from '../../countries.models';
 import { CountriesStore } from '../../countries.store';
 import { CountryFlagComponent } from '../../country-flag.component';
@@ -55,6 +55,7 @@ export class CountryFormComponent {
 
   protected readonly saving = signal(false);
   protected readonly serverError = signal<string | null>(null);
+  protected readonly fieldErrors = signal<Record<string, string>>({});
   protected readonly governorates = signal<string[]>([]);
   protected readonly submitted = signal(false);
 
@@ -93,6 +94,7 @@ export class CountryFormComponent {
           this.saving.set(false);
           this.submitted.set(false);
           this.serverError.set(null);
+          this.fieldErrors.set({});
           this.governorates.set([]);
           this.form.reset({
             name: c?.name ?? '',
@@ -125,6 +127,7 @@ export class CountryFormComponent {
     this.tags()?.commit();
     this.submitted.set(true);
     this.serverError.set(null);
+    this.fieldErrors.set({});
 
     const existing = this.country();
     if (this.form.invalid || (!existing && !this.governorates().length)) {
@@ -156,7 +159,10 @@ export class CountryFormComponent {
       },
       error: (err: ApiError) => {
         this.saving.set(false);
-        this.serverError.set(apiErrorToMessage(err, existing ? 'تعذّر حفظ التعديلات' : 'تعذّرت إضافة الدولة'));
+        const fields = apiFieldErrors(err);
+        this.fieldErrors.set(fields);
+        const message = apiErrorToMessage(err, existing ? 'تعذّر حفظ التعديلات' : 'تعذّرت إضافة الدولة', { withFields: false });
+        this.serverError.set(Object.values(fields).includes(message) ? null : message);
       },
     });
   }

@@ -7,6 +7,7 @@ import { CountriesStore } from '../countries/countries.store';
 import { CountryScopeService } from '../countries/country-scope.service';
 import { AccountSearch, parseAccountSearch } from './account-search';
 import { AccountLocationFilter } from './account-profile';
+import { BACKEND_FEATURES } from '../../core/config/backend-features';
 
 export const ACCOUNT_PAGE_SIZES = [10, 25, 50, 100] as const;
 const SEARCH_DEBOUNCE_MS = 350;
@@ -20,6 +21,8 @@ export interface AccountListQuery<S extends string> {
   /** `true` = banned only, `false` = not banned only. */
   banned: boolean | null;
   location: AccountLocationFilter;
+  /** Show soft-deleted accounts too (`IncludeDeleted`, behind `BACKEND_FEATURES.accountsIncludeDeleted`). */
+  deletedOnly: boolean;
   page: PageRequest;
 }
 
@@ -65,6 +68,9 @@ export class AccountListController<S extends string> {
   readonly ban: WritableSignal<BanFilter>;
   readonly governorateId = signal<string | null>(this.params.get('gov'));
   readonly pageSize = signal<number>(this.parsePageSize(this.params.get('size')));
+  /** `?deleted=1` — include soft-deleted accounts. */
+  readonly deletedOnly = signal(BACKEND_FEATURES.accountsIncludeDeleted && this.params.get('deleted') === '1');
+  readonly canShowDeleted = BACKEND_FEATURES.accountsIncludeDeleted;
 
   /** The scoped country (`null` = all countries) and its divisions, for the governorate picker. */
   readonly country = this.scope.country;
@@ -90,7 +96,7 @@ export class AccountListController<S extends string> {
 
   private readonly filterKey = computed(() => {
     const { countryId, governorateId } = this.location();
-    return `${this.term()}|${this.status()}|${this.ban()}|${countryId}|${governorateId}|${JSON.stringify(this.extras())}`;
+    return `${this.term()}|${this.status()}|${this.ban()}|${countryId}|${governorateId}|${this.deletedOnly()}|${JSON.stringify(this.extras())}`;
   });
   private readonly pageState: WritableSignal<PageState>;
 
@@ -107,6 +113,7 @@ export class AccountListController<S extends string> {
       status: status === 'all' ? null : status,
       banned: ban === 'all' ? null : ban === 'banned',
       location: this.location(),
+      deletedOnly: this.deletedOnly(),
       page: { pageIndex: this.pageIndex(), pageSize: this.pageSize() },
     };
   });
@@ -118,6 +125,7 @@ export class AccountListController<S extends string> {
       this.status() !== 'all' ||
       this.ban() !== 'all' ||
       !!this.location().governorateId ||
+      this.deletedOnly() ||
       Object.values(this.extras()).some((v) => v !== null),
   );
 
@@ -136,6 +144,7 @@ export class AccountListController<S extends string> {
       const gov = this.location().governorateId;
       const page = this.pageIndex();
       const size = this.pageSize();
+      const deleted = this.deletedOnly();
       this.writtenQ = this.term() || null;
       this.router.navigate([], {
         relativeTo: this.route,
@@ -147,6 +156,7 @@ export class AccountListController<S extends string> {
           gov,
           page: page > 1 ? page : null,
           size: size !== ACCOUNT_PAGE_SIZES[0] ? size : null,
+          deleted: deleted ? '1' : null,
         },
         queryParamsHandling: 'merge',
         replaceUrl: true,
@@ -180,8 +190,8 @@ export class AccountListController<S extends string> {
     this.ban.set(ban);
   }
 
-  setGovernorate(id: string | null): void {
-    this.governorateId.set(id || null);
+  setGovernorate(id: string | number | null): void {
+    this.governorateId.set(id === null || id === '' ? null : String(id));
   }
 
   goToPage(index: number): void {
@@ -195,7 +205,12 @@ export class AccountListController<S extends string> {
     this.pageState.set({ filterKey: this.filterKey(), index: Math.floor(firstRow / size) + 1 });
   }
 
+  setDeletedOnly(on: boolean): void {
+    this.deletedOnly.set(on && BACKEND_FEATURES.accountsIncludeDeleted);
+  }
+
   reset(): void {
+    this.deletedOnly.set(false);
     this.search.set('');
     this.status.set('all');
     this.ban.set('all');

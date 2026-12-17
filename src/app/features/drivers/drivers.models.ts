@@ -70,9 +70,11 @@ export interface DriverFilter extends AccountLocationFilter {
   phone: string | null;
   active: boolean | null;
   banned: boolean | null;
+  /** Include soft-deleted accounts (`IncludeDeleted`). */
+  deletedOnly: boolean;
 }
 
-export const NO_DRIVER_FILTER: DriverFilter = { name: null, phone: null, active: null, banned: null, countryId: null, governorateId: null };
+export const NO_DRIVER_FILTER: DriverFilter = { name: null, phone: null, active: null, banned: null, countryId: null, governorateId: null, deletedOnly: false };
 
 export interface DriverCounts {
   all: number;
@@ -209,6 +211,19 @@ export function vehicleColorLabel(color: string): string {
 export function vehicleColorSwatch(color: string): string | null {
   const key = color.trim().toLowerCase();
   return key in COLOR_NAMES_AR ? key : null;
+}
+
+/** Wire `VehicleType` (`Car` on the driver DTO, `car` inside bookings) → Arabic. */
+const VEHICLE_TYPE_AR: Record<string, string> = {
+  car: 'سيارة',
+  motorcycle: 'دراجة نارية',
+  scooter: 'سكوتر',
+  tuktuk: 'توك توك',
+};
+
+export function vehicleTypeLabel(type: string | null | undefined): string {
+  const v = type?.trim() ?? '';
+  return VEHICLE_TYPE_AR[v.toLowerCase()] ?? (v || '—');
 }
 
 /** "Toyota Corolla · أبيض" — one line for tables. */

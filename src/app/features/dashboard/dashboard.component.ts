@@ -18,6 +18,7 @@ import { CountryScopeService } from '../countries/country-scope.service';
 import { CountryFlagComponent } from '../countries/country-flag.component';
 import { countDivisions, divisionFor } from '../countries/country-registry';
 import { DashboardStore } from './dashboard.store';
+import { AdminNotificationsStore } from '../notifications/admin-notifications.store';
 import { DashboardQuery, DailyCount } from './dashboard.models';
 import { DATE_PARAM, PERIODS, Period, SERIES_COLORS, SHARE_COLORS } from './dashboard.data';
 import { dayKeyToDate, parseDayKey, todayKey } from './reference-day';
@@ -64,6 +65,8 @@ export class DashboardComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly countries = inject(CountriesStore);
   protected readonly store = inject(DashboardStore);
+  /** Realtime events (`dashboardChanged`). */
+  private readonly live = inject(AdminNotificationsStore);
   protected readonly scope = inject(CountryScopeService);
 
   protected readonly user = this.auth.currentUser;
@@ -99,6 +102,11 @@ export class DashboardComponent {
     effect(() => {
       const query = this.query();
       untracked(() => this.store.load(query));
+    });
+    // Realtime `dashboardChanged` (debounced by the store): refetch. Any country's
+    // change matters — `countryPerformance` always lists every country.
+    effect(() => {
+      if (this.live.dashboardChanged()) untracked(() => this.store.reload());
     });
   }
 

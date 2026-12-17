@@ -12,14 +12,8 @@
     } @else {
       <div class="cpe__country">
         <label class="cpe__label" [for]="idPrefix() + '-country'">الدولة</label>
-        <div class="cpe__select">
-          @if (country()) { <app-country-flag class="cpe__select-flag" [countryId]="countryId()" [size]="20" /> }
-          <select class="form-select" [id]="idPrefix() + '-country'" formControlName="countryId" [class.has-flag]="!!country()"
-            [class.is-invalid]="countryError()">
-            <option value="" disabled>اختر الدولة</option>
-            @for (c of countryOptions(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
-          </select>
-        </div>
+        <app-select class="cpe__select" [inputId]="idPrefix() + '-country'" formControlName="countryId" [options]="countryOptions()"
+          [invalid]="countryError()" placeholder="اختر الدولة" searchPlaceholder="ابحث باسم الدولة…" ariaLabel="الدولة" />
         @if (countryError()) { <small class="cpe__err">اختر الدولة</small> }
       </div>
     }

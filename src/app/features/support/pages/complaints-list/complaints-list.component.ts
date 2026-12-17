@@ -5,6 +5,8 @@ import { RouterLink } from '@angular/router';
 import { Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { BACKEND_FEATURES } from '../../../../core/config/backend-features';
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar.component';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
+import { SelectOption } from '../../../../shared/components/select/select.model';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
@@ -12,7 +14,7 @@ import { FORMAT_PIPES } from '../../../../shared/pipes/format.pipes';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/api-response.model';
 import { PageMeta } from '../../../../core/models/page.model';
-import { apiErrorToMessage } from '../../../../core/utils/api-error.util';
+import { apiErrorToMessage, apiFieldErrors } from '../../../../core/utils/api-error.util';
 import { CountryScopeService } from '../../../countries/country-scope.service';
 import { SupportApi } from '../../support.api';
 import {
@@ -41,7 +43,7 @@ const REPLY_MAX = 1000;
   selector: 'app-complaints-list',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule, IconComponent, AvatarComponent, ModalComponent, PaginationComponent, ...FORMAT_PIPES],
+  imports: [RouterLink, FormsModule, SelectComponent, IconComponent, AvatarComponent, ModalComponent, PaginationComponent, ...FORMAT_PIPES],
   templateUrl: './complaints-list.component.html',
   styleUrl: './complaints-list.component.scss',
 })
@@ -57,7 +59,11 @@ export class ComplaintsListComponent {
   protected readonly statuses = COMPLAINT_STATUSES;
   protected readonly statusMeta = COMPLAINT_STATUS_META;
   protected readonly typeMeta = COMPLAINT_TYPE_META;
-  protected readonly userTypes = Object.keys(COMPLAINT_USER_TYPE_META) as ComplaintUserType[];
+  protected readonly userTypeOptions: SelectOption[] = (Object.keys(COMPLAINT_USER_TYPE_META) as ComplaintUserType[]).map((u) => ({
+    value: u,
+    label: COMPLAINT_USER_TYPE_META[u].label,
+    leading: { type: 'icon', name: COMPLAINT_USER_TYPE_META[u].icon },
+  }));
   protected readonly userTypeMeta = COMPLAINT_USER_TYPE_META;
   protected readonly pageSizes = PAGE_SIZES;
   protected readonly replyMax = REPLY_MAX;
@@ -101,6 +107,8 @@ export class ComplaintsListComponent {
   protected readonly replyText = signal('');
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
+  /** Backend `errors` (e.g. `reply`: "اكتب ردًا قبل إغلاق الشكوى"), shown under their fields. */
+  protected readonly fieldErrors = signal<Record<string, string>>({});
   protected readonly dirty = computed(() => {
     const c = this.selected();
     return !!c && (c.status !== this.replyStatus() || c.adminReply !== this.replyText().trim());
@@ -176,7 +184,7 @@ export class ComplaintsListComponent {
     this.pageIndex.set(1);
   }
 
-  protected setUserType(value: string): void {
+  protected setUserType(value: string | number | null): void {
     this.userType.set((value || null) as ComplaintUserType | null);
     this.pageIndex.set(1);
   }
@@ -217,6 +225,7 @@ export class ComplaintsListComponent {
     this.replyStatus.set(c.status);
     this.replyText.set(c.adminReply);
     this.saveError.set(null);
+    this.fieldErrors.set({});
   }
 
   protected close(): void {
@@ -229,6 +238,7 @@ export class ComplaintsListComponent {
     const body = { status: this.replyStatus(), reply: this.replyText().slice(0, REPLY_MAX) };
     this.saving.set(true);
     this.saveError.set(null);
+    this.fieldErrors.set({});
     this.api
       .updateComplaint(c.id, body)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -249,7 +259,11 @@ export class ComplaintsListComponent {
         },
         error: (err: ApiError) => {
           this.saving.set(false);
-          this.saveError.set(apiErrorToMessage(err, 'تعذّر حفظ الرد'));
+          const fields = apiFieldErrors(err);
+          this.fieldErrors.set(fields);
+          // A message that only repeats the field error isn't shown twice.
+          const message = apiErrorToMessage(err, 'تعذّر حفظ الرد', { withFields: false });
+          this.saveError.set(Object.values(fields).includes(message) ? null : message);
         },
       });
   }

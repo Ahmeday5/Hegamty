@@ -106,7 +106,7 @@
               </div>
               <div><dt>السائقون</dt><dd>{{ r.drivers === null ? '—' : (r.drivers | num) }}</dd></div>
               <div><dt>الخدمات</dt><dd>{{ r.services === null ? '—' : (r.services | num) }}</dd></div>
-              <div><dt>الحجوزات</dt><dd>{{ r.bookings === null ? '—' : (r.bookings | num) }}</dd></div>
+              <div title="آخر 30 يومًا"><dt>حجوزات 30 يوم</dt><dd>{{ r.bookings === null ? '—' : (r.bookings | num) }}</dd></div>
             </dl>
 
             <section class="ctry-card__divs" [attr.aria-label]="c.division.plural">

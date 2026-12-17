@@ -7,11 +7,15 @@ import { ToastService } from '../../core/services/toast.service';
 import { ApiError } from '../../core/models/api-response.model';
 import { apiErrorToMessage } from '../../core/utils/api-error.util';
 import { CountryScopeService } from '../countries/country-scope.service';
-import { AdminNotificationDto, NotificationsApi, toAdminNotification } from './notifications.api';
-import { AdminNotification, NOTIFICATION_TYPE_META, NotificationType } from './notifications.models';
+import { AdminNotificationDto, BroadcastDto, NotificationsApi, toAdminNotification, toBroadcast } from './notifications.api';
+import { AdminNotification, Broadcast, NOTIFICATION_TYPE_META, NotificationType } from './notifications.models';
 import { AdminAccountApi, AdminSettings } from '../admin-account/admin-account.api';
 
 const POLL_MS = 60_000;
+/** `dashboardChanged` bursts (several events per action) are folded into one refetch. */
+const DASHBOARD_DEBOUNCE_MS = 1_500;
+/** After the hub gives up reconnecting, try a fresh connection this often. */
+const HUB_RETRY_MS = 30_000;
 const LIST_SIZE = 15;
 
 /**
@@ -44,6 +48,18 @@ export class AdminNotificationsStore {
   readonly state = this.stateSignal.asReadonly();
   readonly error = this.errorSignal.asReadonly();
   readonly hasUnreadInList = computed(() => this.itemsSignal().some((n) => !n.read));
+
+  private readonly broadcastSignal = signal<Broadcast | null>(null);
+  private readonly dashboardSignal = signal<{ countryId: string | null; at: number } | null>(null);
+  private readonly liveSignal = signal(false);
+  /** Last `broadcastStatusChanged` (Sending → Sent / Failed); pages patch their rows from it. */
+  readonly broadcastUpdate = this.broadcastSignal.asReadonly();
+  /** Debounced `dashboardChanged`: the dashboard refetches when this changes. */
+  readonly dashboardChanged = this.dashboardSignal.asReadonly();
+  /** Whether the realtime hub is connected right now. */
+  readonly live = this.liveSignal.asReadonly();
+  private dashboardTimer: ReturnType<typeof setTimeout> | null = null;
+  private hubRetry: ReturnType<typeof setTimeout> | null = null;
 
   private poll: Subscription | null = null;
   private listReq: Subscription | null = null;
@@ -150,8 +166,12 @@ export class AdminNotificationsStore {
     this.poll?.unsubscribe();
     this.poll = null;
     this.listReq?.unsubscribe();
-    void this.hub?.stop().catch(() => undefined);
+    if (this.hubRetry) clearTimeout(this.hubRetry);
+    this.hubRetry = null;
+    const hub = this.hub;
     this.hub = null;
+    this.liveSignal.set(false);
+    void hub?.stop().catch(() => undefined);
   }
 
   /** Re-reads the count; reloads the list when it moved (or on `force`). */
@@ -222,13 +242,48 @@ export class AdminNotificationsStore {
       });
       // The hub's count covers every country — re-read it for the current scope.
       connection.on('unreadCountChanged', () => this.syncCount());
-      connection.onreconnected(() => this.syncCount(true));
+      connection.on('broadcastStatusChanged', (dto: BroadcastDto) => {
+        const b = toBroadcast(dto);
+        this.broadcastSignal.set(b);
+        if (b.status === 'Failed') this.toast.error(`تعذّر إرسال الإشعار "${b.title || 'بدون عنوان'}"`, { title: 'فشل الإرسال' });
+      });
+      connection.on('dashboardChanged', (p: { countryId: number | null }) => {
+        if (this.dashboardTimer) clearTimeout(this.dashboardTimer);
+        this.dashboardTimer = setTimeout(() => {
+          this.dashboardSignal.set({ countryId: p?.countryId ? String(p.countryId) : null, at: Date.now() });
+        }, DASHBOARD_DEBOUNCE_MS);
+      });
+      // Missed events aren't replayed: re-read count + list from REST after a reconnect.
+      connection.onreconnecting(() => this.liveSignal.set(false));
+      connection.onreconnected(() => {
+        this.liveSignal.set(true);
+        this.syncCount(true);
+      });
+      // Automatic reconnect gave up (long outage): polling carries on, and a fresh connection is retried.
+      connection.onclose(() => {
+        if (this.hub !== connection) return;
+        this.hub = null;
+        this.liveSignal.set(false);
+        this.scheduleHubRetry();
+      });
 
       await connection.start();
       this.hub = connection;
+      this.liveSignal.set(true);
+      this.syncCount(true);
     } catch {
-      // Hub unreachable: polling keeps the bell up to date.
+      // Hub unreachable: polling keeps the bell up to date; try again later.
       this.hub = null;
+      this.liveSignal.set(false);
+      this.scheduleHubRetry();
     }
+  }
+
+  private scheduleHubRetry(): void {
+    if (this.hubRetry || !this.auth.isAuthenticated()) return;
+    this.hubRetry = setTimeout(() => {
+      this.hubRetry = null;
+      if (this.auth.isAuthenticated() && !this.hub) void this.connectHub();
+    }, HUB_RETRY_MS);
   }
 }

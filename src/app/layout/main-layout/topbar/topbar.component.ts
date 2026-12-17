@@ -21,6 +21,8 @@ import { CountriesStore } from '../../../features/countries/countries.store';
 import { ALL_COUNTRIES, CountryScopeService } from '../../../features/countries/country-scope.service';
 import { CountryFlagComponent } from '../../../features/countries/country-flag.component';
 import { ToastService } from '../../../core/services/toast.service';
+import { filterOptions, searchEntry } from '../../../shared/components/select/select-search';
+import { CountryOptionsService } from '../../../features/countries/country-options.service';
 import { AdminNotificationsStore } from '../../../features/notifications/admin-notifications.store';
 import { AdminNotification, NOTIFICATION_TYPE_META, entityLink } from '../../../features/notifications/notifications.models';
 
@@ -55,6 +57,15 @@ export class TopbarComponent {
   protected readonly layout = inject(LayoutService);
   protected readonly scope = inject(CountryScopeService);
   protected readonly countries = inject(CountriesStore).all;
+  private readonly countryOptions = inject(CountryOptionsService);
+  /** Country menu search — same matching as every `app-select` (Arabic-aware, English name, currency). */
+  protected readonly countryTerm = signal('');
+  protected readonly countrySearchable = computed(() => this.countries().length > 7);
+  private readonly countryEntries = computed(() => this.countryOptions.countries().map(searchEntry));
+  protected readonly visibleCountries = computed(() => {
+    const ids = new Set(filterOptions(this.countryOptions.countries(), this.countryEntries(), this.countryTerm()).map((o) => o.value));
+    return this.countries().filter((c) => ids.has(c.id));
+  });
   private readonly toast = inject(ToastService);
   protected readonly ALL = ALL_COUNTRIES;
 
@@ -90,6 +101,7 @@ export class TopbarComponent {
   protected toggleMenu(menu: 'country' | 'notes' | 'user', event: Event): void {
     event.stopPropagation();
     this.openMenu.update((m) => (m === menu ? null : menu));
+    if (menu === 'country') this.countryTerm.set('');
     if (menu === 'notes' && this.openMenu() === 'notes') this.notifications.refresh();
   }
 

@@ -4,6 +4,8 @@ import { Subscription } from 'rxjs';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
 import { CountriesStore } from '../../../countries/countries.store';
 import { CountryFlagComponent } from '../../../countries/country-flag.component';
+import { toCountryOption } from '../../../countries/country-options.service';
+import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { DurationPriceRowComponent } from './duration-price-row.component';
 import { GovernoratePickerComponent } from './governorate-picker.component';
 import { CountryPricingForm, createDurationPriceForm } from './pricing-forms';
@@ -17,7 +19,7 @@ import { CountryPricingForm, createDurationPriceForm } from './pricing-forms';
   selector: 'app-country-pricing-editor',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, IconComponent, CountryFlagComponent, DurationPriceRowComponent, GovernoratePickerComponent],
+  imports: [ReactiveFormsModule, SelectComponent, IconComponent, CountryFlagComponent, DurationPriceRowComponent, GovernoratePickerComponent],
   templateUrl: './country-pricing-editor.component.html',
   styleUrl: './country-pricing-editor.component.scss',
 })
@@ -52,7 +54,8 @@ export class CountryPricingEditorComponent {
   protected readonly countryOptions = computed(() => {
     const excluded = new Set(this.excludedCountryIds());
     const current = this.countryId();
-    return this.countriesStore.all().filter((c) => c.id === current || !excluded.has(c.id));
+    // Countries already priced in sibling blocks are left out (except this block's own pick).
+    return this.countriesStore.all().filter((c) => c.id === current || !excluded.has(c.id)).map(toCountryOption);
   });
   /**
    * A fresh copy per form event: `FormArray.controls` is mutated in place, so

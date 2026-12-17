@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, shareReplay, throwError } from 'rxjs';
-import { SearchableSelectOption } from '../../shared/components/searchable-select/searchable-select.component';
+import { SelectOption } from '../../shared/components/select/select.model';
 import { ClientsApi } from '../clients/clients.api';
 import { NO_CLIENT_FILTER } from '../clients/clients.models';
 import { SpecialistsApi } from '../specialists/specialists.api';
@@ -10,7 +10,7 @@ import { AccountLocationFilter, locationKey } from './account-profile';
 export type AccountKind = 'client' | 'specialist';
 
 const collator = new Intl.Collator('ar');
-const byLabel = (a: SearchableSelectOption, b: SearchableSelectOption) => collator.compare(a.label, b.label);
+const byLabel = (a: SelectOption, b: SelectOption) => collator.compare(a.label, b.label);
 
 /**
  * Pick-lists of customers / technicians within a country (and optionally a
@@ -21,9 +21,9 @@ const byLabel = (a: SearchableSelectOption, b: SearchableSelectOption) => collat
 export class AccountOptionsService {
   private readonly clients = inject(ClientsApi);
   private readonly specialists = inject(SpecialistsApi);
-  private readonly cache = new Map<string, Observable<SearchableSelectOption[]>>();
+  private readonly cache = new Map<string, Observable<SelectOption[]>>();
 
-  options(kind: AccountKind, location: AccountLocationFilter): Observable<SearchableSelectOption[]> {
+  options(kind: AccountKind, location: AccountLocationFilter): Observable<SelectOption[]> {
     const key = `${kind}|${locationKey(location)}`;
     let list = this.cache.get(key);
     if (!list) {
@@ -45,8 +45,8 @@ export class AccountOptionsService {
     this.cache.clear();
   }
 
-  private fetch(kind: AccountKind, location: AccountLocationFilter): Observable<SearchableSelectOption[]> {
-    const toOption = (a: { id: string; fullName: string; phone: string }): SearchableSelectOption => ({
+  private fetch(kind: AccountKind, location: AccountLocationFilter): Observable<SelectOption[]> {
+    const toOption = (a: { id: string; fullName: string; phone: string }): SelectOption => ({
       value: a.id,
       label: a.fullName,
       hint: a.phone || `#${a.id}`,

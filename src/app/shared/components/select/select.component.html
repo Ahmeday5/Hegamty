@@ -1,0 +1,96 @@
+<ng-template #leadingTpl let-o>
+  @if (o.leading; as l) {
+    @switch (l.type) {
+      @case ('flag') {
+        <span class="sel-flag" aria-hidden="true">
+          @if (l.src) { <img [src]="l.src" alt="" width="4" height="3" decoding="async" /> }
+          @else { <span>{{ o.label.charAt(0) }}</span> }
+        </span>
+      }
+      @case ('avatar') { <app-avatar [name]="l.name" [src]="l.src" [size]="22" /> }
+      @case ('icon') { <app-icon class="sel-icon" [name]="l.name" [size]="15" /> }
+    }
+  }
+</ng-template>
+
+<button #trigger type="button" class="sel-trigger" role="combobox" aria-haspopup="listbox"
+  [attr.id]="inputId()" [attr.aria-label]="ariaLabel()" [attr.aria-expanded]="isOpen()" [attr.aria-controls]="uid + '-list'"
+  [attr.aria-invalid]="showInvalid() || null"
+  [class.is-open]="isOpen()" [class.is-invalid]="showInvalid()" [class.is-empty]="!selected()"
+  [disabled]="isDisabled()" (click)="toggle()" (keydown)="onTriggerKeydown($event)">
+  @let s = selected();
+  @if (loading()) {
+    <span class="spinner-border spinner-border-sm sel-spin" aria-hidden="true"></span>
+    <span class="sel-text sel-text--muted">جارٍ التحميل…</span>
+  } @else if (s) {
+    <ng-container *ngTemplateOutlet="leadingTpl; context: { $implicit: s }" />
+    <span class="sel-text">{{ s.label }}</span>
+    @if (s.hint) { <bdi class="sel-hint">{{ s.hint }}</bdi> }
+  } @else if (hasValue()) {
+    <!-- A value outside the loaded options (stale link, not loaded yet) stays visible and clearable. -->
+    <span class="sel-text">#{{ currentValue() }}</span>
+  } @else {
+    <span class="sel-text" [class.sel-text--muted]="nullLabel() === null">{{ nullLabel() ?? placeholder() }}</span>
+  }
+
+  @if (clearable() && hasValue() && !isDisabled()) {
+    <span class="sel-clear" role="button" tabindex="-1" aria-label="مسح الاختيار" (click)="clear($event)">
+      <app-icon name="x" [size]="13" />
+    </span>
+  }
+  <app-icon class="sel-caret" name="chevron-down" [size]="15" />
+</button>
+
+@if (isOpen()) {
+  <div #panel class="sel-panel" [class.is-up]="placement().bottom !== undefined"
+    [style.top.px]="placement().top ?? null" [style.bottom.px]="placement().bottom ?? null"
+    [style.left.px]="placement().left" [style.width.px]="placement().width" [style.max-height.px]="placement().maxHeight"
+    (keydown)="onPanelKeydown($event)">
+    @if (showSearch()) {
+      <div class="sel-search">
+        <app-icon name="search" [size]="15" />
+        <input #searchBox type="search" class="sel-search__input" autocomplete="off" spellcheck="false"
+          role="searchbox" [attr.aria-controls]="uid + '-list'" [attr.aria-activedescendant]="optionId(activeIndex())"
+          [placeholder]="searchPlaceholder()" [value]="term()" (input)="onSearch($any($event.target).value)" />
+      </div>
+    }
+
+    <ul #list class="sel-list" role="listbox" tabindex="-1" [attr.id]="uid + '-list'" [attr.aria-label]="ariaLabel()"
+      [attr.aria-activedescendant]="showSearch() ? null : optionId(activeIndex())">
+      @if (showNullRow()) {
+        <li class="sel-opt sel-opt--null" role="option" data-index="0" [attr.id]="optionId(0)"
+          [class.is-active]="activeIndex() === 0" [class.is-selected]="isSelected(null)" [attr.aria-selected]="isSelected(null)"
+          (pointerenter)="activeIndex.set(0)" (click)="pick(null)">
+          <span class="sel-opt__label">{{ nullLabel() }}</span>
+          @if (isSelected(null)) { <app-icon class="sel-check" name="check" [size]="14" [stroke]="2.4" /> }
+        </li>
+      }
+      @for (o of rendered(); track o.value; let i = $index) {
+        @let idx = rowIndex(o, i);
+        <li class="sel-opt" role="option" [attr.data-index]="idx" [attr.id]="optionId(idx)"
+          [class.is-active]="activeIndex() === idx" [class.is-selected]="isSelected(o)" [class.is-disabled]="o.disabled"
+          [attr.aria-selected]="isSelected(o)" [attr.aria-disabled]="o.disabled || null"
+          (pointerenter)="activeIndex.set(idx)" (click)="pick(o)">
+          <ng-container *ngTemplateOutlet="leadingTpl; context: { $implicit: o }" />
+          <span class="sel-opt__body">
+            <span class="sel-opt__label">{{ o.label }}</span>
+            @if (o.hint) { <bdi class="sel-opt__hint">{{ o.hint }}</bdi> }
+          </span>
+          @if (isSelected(o)) { <app-icon class="sel-check" name="check" [size]="14" [stroke]="2.4" /> }
+        </li>
+      } @empty {
+        @if (!showNullRow()) {
+          <li class="sel-empty" role="presentation">
+            @if (loading()) { جارٍ التحميل… } @else if (term().trim()) { {{ emptyText() }} } @else { لا توجد عناصر }
+          </li>
+        }
+      }
+    </ul>
+
+    @if (hiddenCount() > 0) {
+      <p class="sel-more">يظهر أول {{ rendered().length }} من {{ matches().length }} — اكتب للبحث وتضييق النتائج</p>
+    } @else if (term().trim() && matches().length) {
+      <p class="sel-more">{{ matches().length }} نتيجة</p>
+    }
+  </div>
+}

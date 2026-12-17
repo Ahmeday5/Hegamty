@@ -1,3 +1,5 @@
+import { IconName } from '../../shared/components/icon/icon.component';
+
 /**
  * Support contact details shown in the apps (`/support`, edited through
  * `/admin/support`) and the complaints / suggestions users send
@@ -50,10 +52,10 @@ export const COMPLAINT_STATUS_META: Record<ComplaintStatus, { label: string; chi
 /** Wire values `Client` / `Specialist` / `Driver` — the `userType` list filter. */
 export type ComplaintUserType = 'client' | 'specialist' | 'driver';
 
-export const COMPLAINT_USER_TYPE_META: Record<ComplaintUserType, { label: string; one: string; route: string }> = {
-  client: { label: 'العملاء', one: 'عميل', route: '/customers' },
-  specialist: { label: 'الفنيون', one: 'فني', route: '/technicians' },
-  driver: { label: 'السائقون', one: 'سائق', route: '/drivers' },
+export const COMPLAINT_USER_TYPE_META: Record<ComplaintUserType, { label: string; one: string; route: string; icon: IconName }> = {
+  client: { label: 'العملاء', one: 'عميل', route: '/customers', icon: 'users' },
+  specialist: { label: 'الفنيون', one: 'فني', route: '/technicians', icon: 'stethoscope' },
+  driver: { label: 'السائقون', one: 'سائق', route: '/drivers', icon: 'car' },
 };
 
 export interface Complaint {

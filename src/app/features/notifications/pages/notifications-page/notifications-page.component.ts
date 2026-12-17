@@ -85,6 +85,19 @@ export class NotificationsPageComponent {
       },
       { allowSignalWrites: true },
     );
+    // `broadcastStatusChanged`: patch the row in place (Queued → Sending → Sent/Failed, no refresh);
+    // a broadcast not on this page yet (just sent) brings the first page back.
+    effect(
+      () => {
+        const b = this.bell.broadcastUpdate();
+        if (!b) return;
+        untracked(() => {
+          if (this.sent().some((x) => x.id === b.id)) this.sent.update((list) => list.map((x) => (x.id === b.id ? b : x)));
+          else if (this.active() === 'sent' && this.sentPage().pageIndex === 1) this.load('sent', 1);
+        });
+      },
+      { allowSignalWrites: true },
+    );
     effect(
       () => {
         this.scope.country();

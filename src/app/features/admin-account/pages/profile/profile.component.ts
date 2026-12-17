@@ -10,7 +10,7 @@ import { matchFieldsValidator, phoneValidator, strongPasswordValidator } from '.
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/api-response.model';
-import { apiErrorToMessage } from '../../../../core/utils/api-error.util';
+import { apiErrorToMessage, apiFieldErrors } from '../../../../core/utils/api-error.util';
 import { AdminAccountApi, AdminProfile } from '../../admin-account.api';
 
 const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -38,6 +38,7 @@ export class AdminProfileComponent {
   // ── profile form ──
   protected readonly saving = signal(false);
   protected readonly profileError = signal<string | null>(null);
+  protected readonly profileFields = signal<Record<string, string>>({});
   protected readonly photo = signal<File | null>(null);
   protected readonly photoPreview = signal<string | null>(null);
   protected readonly removePhoto = signal(false);
@@ -51,6 +52,7 @@ export class AdminProfileComponent {
   // ── password form ──
   protected readonly changing = signal(false);
   protected readonly passwordError = signal<string | null>(null);
+  protected readonly passwordFields = signal<Record<string, string>>({});
   protected readonly pwd = this.fb.nonNullable.group(
     {
       currentPassword: ['', Validators.required],
@@ -116,6 +118,7 @@ export class AdminProfileComponent {
   protected save(): void {
     if (this.saving()) return;
     this.profileError.set(null);
+    this.profileFields.set({});
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -134,7 +137,8 @@ export class AdminProfileComponent {
         },
         error: (err: ApiError) => {
           this.saving.set(false);
-          this.profileError.set(apiErrorToMessage(err, 'تعذّر حفظ الملف الشخصي'));
+          this.profileFields.set(apiFieldErrors(err));
+          this.profileError.set(apiErrorToMessage(err, 'تعذّر حفظ الملف الشخصي', { withFields: false }));
         },
       });
   }
@@ -142,6 +146,7 @@ export class AdminProfileComponent {
   protected changePassword(): void {
     if (this.changing()) return;
     this.passwordError.set(null);
+    this.passwordFields.set({});
     if (this.pwd.invalid) {
       this.pwd.markAllAsTouched();
       return;
@@ -158,7 +163,10 @@ export class AdminProfileComponent {
         },
         error: (err: ApiError) => {
           this.changing.set(false);
-          this.passwordError.set(apiErrorToMessage(err, 'تعذّر تغيير كلمة المرور'));
+          const fields = apiFieldErrors(err);
+          this.passwordFields.set(fields);
+          const message = apiErrorToMessage(err, 'تعذّر تغيير كلمة المرور', { withFields: false });
+          this.passwordError.set(Object.values(fields).includes(message) ? null : message);
         },
       });
   }

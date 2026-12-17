@@ -91,6 +91,11 @@ export class BookingsListComponent {
   constructor() {
     this.store.expire();
 
+    // A booking changed from the sheet (cancelled): refresh rows and totals.
+    effect(() => {
+      if (this.sheet.changed()) untracked(() => this.store.reload());
+    });
+
     effect(() => {
       const id = this.booking();
       if (id && /^\d+$/.test(id)) untracked(() => this.sheet.openById(id));
